@@ -73,9 +73,9 @@ Use the flexible trainer script to specify your own paths:
 
 ```bash
 torchrun --standalone --nproc_per_node=2 scripts/train.py \
-  --data-paths \
-    /workspaces/distributed_training/data/fineweb_10B/tokenized/train_text_document \
-    /workspaces/distributed_training/data/example/tokenized/train_text_document_text_document \
+  --data-paths /path/to/data_1 /path/to/data_2 \
+  --blend-weights 0.2 0.8 \
+  --checkpoint-dir checkpoints/
   --checkpoint-dir /workspaces/distributed_training/checkpoints/llama3.2-1b \
   --no-eval
 ```

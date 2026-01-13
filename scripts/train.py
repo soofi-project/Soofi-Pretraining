@@ -14,6 +14,7 @@ from megatron.bridge.training.config import LoggerConfig
 def main() -> None:
     parser = argparse.ArgumentParser(description="Megatron-Bridge Pretraining Launcher")
     parser.add_argument("--data-paths", nargs="+", required=True, help="List of dataset prefixes (no .bin/.idx)")
+    parser.add_argument("--blend-weights", nargs="+", type=float, help="Optional: List of weights for the datasets. Must match length of --data-paths.")
     parser.add_argument("--checkpoint-dir", required=True, help="Directory for saving/loading checkpoints")
     parser.add_argument("--tensor-parallel", type=int, default=2, help="Tensor Parallel size")
     parser.add_argument("--pipeline-parallel", type=int, default=1, help="Pipeline Parallel size")
@@ -53,14 +54,25 @@ def main() -> None:
     config.checkpoint.load = args.checkpoint_dir
 
     # 5. Setup Dataset (Blend)
-    # Blend all provided paths with equal probability (None weights)
-    config.dataset.blend = [args.data_paths, None]
+    # Handle blend weights
+    blend_weights = None
+    if args.blend_weights:
+        if len(args.blend_weights) != len(args.data_paths):
+            raise ValueError(f"Number of blend weights ({len(args.blend_weights)}) must match number of data paths ({len(args.data_paths)})")
+        blend_weights = args.blend_weights
+
+    # Blend all provided paths with provided or default (None) weights
+    config.dataset.blend = [args.data_paths, blend_weights]
     config.dataset.split = "100,0,0"
     config.dataset.blend_per_split = None
     config.dataset.sequence_length = config.model.seq_length
 
     # 6. Start Training
     print(f"Starting training with datasets: {args.data_paths}")
+    if blend_weights:
+        print(f"Dataset weights: {blend_weights}")
+    else:
+        print("Dataset weights: Proportional (inferred from size)")
     print(f"Checkpoints: {args.checkpoint_dir}")
     
     pretrain(config=config, forward_step_func=forward_step)
