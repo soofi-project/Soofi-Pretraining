@@ -17,6 +17,8 @@ The `BlendedDataset` class combines multiple `GPTDataset` instances using a dete
 - **Example**: For a 50/50 blend of Dataset A and Dataset B, the resulting sequence might look like:
   `[DatasetA_Sample_Rand1, DatasetB_Sample_Rand1, DatasetA_Sample_Rand2, DatasetB_Sample_Rand2, ...]`
 
+- **Handling Dataset Size Differences**: The "max-error" strategy ensures that the blending proportions (weights) are maintained in the *output stream* of data. If there is a significant size difference between datasets, the smaller dataset will be *oversampled* (its samples repeated) to meet its assigned weight in the blended output, while the larger dataset will be *undersampled* (not all its unique samples may be seen if training stops before it's exhausted). For instance, with a 50/50 blend of a 100B token dataset and a 1B token dataset, the 1B token dataset's samples will be repeated approximately 100 times more often than the 100B token dataset's samples to maintain the 50/50 ratio in the training stream.
+
 ### 3. Global Shuffle Effect
 Because the source datasets are already locally randomized, the interleaving process effectively produces a **globally shuffled stream**. The model receives a balanced mix of all datasets in every batch, and the order within those sources is randomized.
 
