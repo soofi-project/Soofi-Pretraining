@@ -13,18 +13,6 @@ from megatron.bridge.training.pretrain import pretrain
 
 load_dotenv("/workspaces/distributed_training/.env")
 
-def validate_data_paths(paths: list[str]):
-    """Fail fast if data does not exist."""
-    print("Verifying dataset paths...")
-    for path in paths:
-        # Check prefix/base existence (handling rigid Megatron dataset naming conventions)
-        # Megatron often expects 'path' but reads 'path.bin' and 'path.idx'
-        if not (os.path.exists(path) or os.path.exists(path + ".bin")):
-            print(f"CRITICAL ERROR: Dataset path not found: {path}")
-            print(f"Please check your .env or data directory.")
-            sys.exit(1)
-    print("All data paths verified.")
-
 
 def main() -> None:
     # Configuration
@@ -82,9 +70,6 @@ def main() -> None:
     # Use a single dataset path
     dataset_path = "data/fineweb_10B/tokenized/text_document"
     datasets = [dataset_path]
-
-    # 2. Pre-flight Validation
-    validate_data_paths(datasets)
 
     config.dataset.blend = [datasets, None]
 
