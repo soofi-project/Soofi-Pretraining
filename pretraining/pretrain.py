@@ -13,30 +13,6 @@ from megatron.bridge.training.pretrain import pretrain
 
 load_dotenv("/workspaces/distributed_training/.env")
 
-
-def environment_setup(seed: int = 42):
-    """
-    Sets up a robust environment for large-scale training.
-    - Sets random seeds for reproducibility.
-    - Configures NCCL for fault tolerance (fail fast on hangs).
-    - Optimizes CUDA settings.
-    """
-    # 1. Reproducibility
-    random.seed(seed)
-    np.random.seed(seed)
-    torch.manual_seed(seed)
-    torch.cuda.manual_seed_all(seed)
-
-    # Fault Tolerance (Straggler/Hang Detection)
-    # Fail if a collective takes longer than 30 mins (detects silent hangs)
-    os.environ["NCCL_TIMEOUT"] = "1800"
-    # Crash the process immediately on NCCL errors (vs ignoring/corrupting)
-    os.environ["NCCL_ASYNC_ERROR_HANDLING"] = "1"
-    # Performance Optimization
-    # Critical for Megatron pipeline parallelism overlap
-    os.environ["CUDA_DEVICE_MAX_CONNECTIONS"] = "1"
-
-
 def validate_data_paths(paths: list[str]):
     """Fail fast if data does not exist."""
     print("Verifying dataset paths...")
@@ -51,9 +27,6 @@ def validate_data_paths(paths: list[str]):
 
 
 def main() -> None:
-    # 1. Initialize Environment
-    environment_setup(seed=1234)
-
     # Configuration
     config = llama3_8b_pretrain_config()
 
