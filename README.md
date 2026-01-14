@@ -6,7 +6,7 @@ This repository contains all the scripts and documentation to train a 70B-100B o
 
 *   `scripts/`: Generic execution scripts (training, data processing).
 *   `notebooks/`: Tutorials and interactive walkthroughs.
-*   `examples/`: Ready-to-run examples (e.g., Quickstarts).
+*   `examples/`: Ready-to-run examples and templates.
 *   `src/`: Custom recipes and utility code.
 
 ## Tokenize with Megatron Preprocessing Tool
@@ -87,36 +87,24 @@ For a seamless development experience in VS Code, you can use the following `.de
 ### 2. Prepare Data
 Ensure your data is tokenized in Megatron format (`.bin` and `.idx`).
 Prefixes for the datasets used in examples:
-*   `/workspaces/distributed_training/data/fineweb_10B/tokenized/train_text_document`
-*   `/workspaces/distributed_training/data/example/tokenized/train_text_document_text_document`
+*   `/workspaces/data/dataset_1/tokenized/train_text_document`
+*   `/workspaces/data/dataset_2/tokenized/train_text_document`
 
-### 3. Run Training (Quickstart Script)
+### 3. Run Training 
 Use the standalone example script for a 1B model on 2 GPUs:
 
 ```bash
-cd examples/quickstart
-torchrun --standalone --nproc_per_node=2 run_llama_1b.py
-```
-
-### 4. Run Training (Generic Script)
-Use the flexible trainer script to specify your own paths:
-
-```bash
-torchrun --standalone --nproc_per_node=2 scripts/train.py \
-  --data-paths /path/to/data_1 /path/to/data_2 \
-  --blend-weights 0.2 0.8 \
-  --checkpoint-dir checkpoints/
-  --checkpoint-dir /workspaces/distributed_training/checkpoints/llama3.2-1b \
-  --no-eval
+cd examples/
+torchrun --standalone --nproc_per_node=2 template_recipe.py
 ```
 
 ### Dataset Configuration
 
-We use `BlendedMegatronDataset` to mix multiple data sources. The training script automatically sets the split to `100,0,0` (Train only) to simplify the pipeline.
+We use `BlendedMegatronDataset` to mix multiple data sources. 
 
 ### Checkpointing
 
-Checkpoints are saved to the directory specified by `--checkpoint-dir`.
+Checkpoints are saved to the directory specified in the training recipe. 
 *   If this directory contains a checkpoint, training will **automatically resume** from the last step.
 *   To restart from scratch, clear the directory or provide a new path.
 
