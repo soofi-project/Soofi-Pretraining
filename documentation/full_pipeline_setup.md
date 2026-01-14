@@ -47,9 +47,14 @@ python3 $MEGATRON_LM_PATH/tools/preprocess_data.py \
     --append-eod
 ```
 
-
-### 
 ## Pre-Training
 
+The pretraining script can be found in `pretraining/pretrain.py`.
+
+It can be executed in a single node setup via: 
+
+```bash 
+torchrun --standalone --nproc_per_node=4 pretrain.py
+```
 
 ## Evaluation
