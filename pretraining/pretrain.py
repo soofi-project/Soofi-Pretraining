@@ -6,7 +6,7 @@ from datetime import datetime
 import numpy as np
 import torch
 from dotenv import load_dotenv
-from megatron.bridge.recipes.llama import llama32_1b_pretrain_config
+from megatron.bridge.recipes.llama import llama3_8b_pretrain_config
 from megatron.bridge.training.config import LoggerConfig
 from megatron.bridge.training.gpt_step import forward_step
 from megatron.bridge.training.pretrain import pretrain
@@ -55,11 +55,11 @@ def main() -> None:
     environment_setup(seed=1234)
 
     # Configuration
-    config = llama32_1b_pretrain_config()
+    config = llama3_8b_pretrain_config()
 
     # Unique Run ID
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    exp_name = "llama3.2-1b-pretrain"
+    exp_name = "llama3.8b-pretrain"
 
     # Logging
     config.logger = LoggerConfig(
@@ -95,7 +95,7 @@ def main() -> None:
 
     # Checkpointing
     # Save checkpoints to a timestamped subdirectory to isolate runs
-    base_checkpoint_dir = "/workspaces/distributed_training/checkpoints/llama3.2-1b"
+    base_checkpoint_dir = "checkpoints/llama3.8b"
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
 
     config.checkpoint.save = f"{base_checkpoint_dir}/{timestamp}"
@@ -107,7 +107,7 @@ def main() -> None:
 
     # Datasets
     # Use a single dataset path
-    dataset_path = "/workspaces/distributed_training/data/fineweb_10B/tokenized/train_text_document"
+    dataset_path = "data/fineweb_10B/tokenized/text_document"
     datasets = [dataset_path]
 
     # 2. Pre-flight Validation
