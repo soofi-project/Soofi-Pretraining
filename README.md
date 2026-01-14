@@ -52,17 +52,20 @@ Prefixes for the datasets used in examples:
 *   `/workspaces/data/dataset_1/tokenized/train_text_document`
 *   `/workspaces/data/dataset_2/tokenized/train_text_document`
 
-### 3. Run Training 
-Use the standalone example script for a 1B model on 2 GPUs:
+### 3. Run Ablations
+Use the standalone example script for a 1B model on 2 GPUs. Modify it to your needs. 
 
 ```bash
 cd examples/
 torchrun --standalone --nproc_per_node=2 template_recipe.py
 ```
 
-### Dataset Configuration
+### 4. Run Pretraining 
 
-We use `BlendedMegatronDataset` to mix multiple data sources. 
+```bash
+cd pretraining/
+torchrun --standalone --nproc_per_node=4 pretrain.py
+```
 
 ### Checkpointing
 
