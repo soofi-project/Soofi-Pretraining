@@ -1,22 +1,17 @@
-import os
-import random
-import sys
 from datetime import datetime
 
-import numpy as np
-import torch
-from dotenv import load_dotenv
-from megatron.bridge.recipes.llama import llama3_8b_pretrain_config
+from dotenv import find_dotenv, load_dotenv
+from megatron.bridge.recipes.llama import llama31_8b_pretrain_config
 from megatron.bridge.training.config import LoggerConfig
 from megatron.bridge.training.gpt_step import forward_step
 from megatron.bridge.training.pretrain import pretrain
 
-load_dotenv("/workspaces/distributed_training/.env")
+load_dotenv(find_dotenv())
 
 
 def main() -> None:
     # Configuration
-    config = llama3_8b_pretrain_config()
+    config = llama31_8b_pretrain_config()
 
     # Unique Run ID
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -38,17 +33,20 @@ def main() -> None:
     config.model.pipeline_model_parallel_size = 1
     config.model.context_parallel_size = 1
 
+    # Mixed Precision
+    config.mixed_precision = "bf16_mixed"
+
     # Training Params
     config.train.train_iters = 50  # Reduced for quickstart
     config.train.global_batch_size = 4
     config.train.micro_batch_size = 1
 
     # Enable Evaluation (Critical for research/safety)
-    config.train.eval_iters = 10
-    config.train.eval_interval = 25  # Check halfway through
+    # config.train.eval_iters = 10
+    # config.train.eval_interval = 25  # Check halfway through
     # If no evaluation is desired
-    # config.train.eval_iters = 0
-    # config.train.eval_interval = config.train.train_iters + 1
+    config.train.eval_iters = 0
+    config.train.eval_interval = config.train.train_iters + 1
 
     # LR Scheduler
     config.scheduler.lr_warmup_iters = 5
@@ -68,14 +66,14 @@ def main() -> None:
 
     # Datasets
     # Use a single dataset path
-    dataset_path = "data/fineweb_10B/tokenized/text_document"
+    dataset_path = "/workspaces/SoofiTraining/data/tokenized/train_text_document"
     datasets = [dataset_path]
 
     config.dataset.blend = [datasets, None]
 
     # Split: 99% Training, 1% Validation, 0% Test
     # This ensures 'Eval Loss' is calculated on unseen data
-    config.dataset.split = "99,1,0"
+    # config.dataset.split = "99,1,0"
 
     pretrain(config=config, forward_step_func=forward_step)
 
