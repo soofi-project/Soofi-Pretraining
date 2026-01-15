@@ -57,6 +57,7 @@ def main() -> None:
     base_checkpoint_dir = "checkpoints/llama3.8b"
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
 
+    config.checkpoint.async_save = True 
     config.checkpoint.save = f"{base_checkpoint_dir}/{timestamp}"
 
     # FOR RESEARCH:
