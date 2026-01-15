@@ -67,7 +67,7 @@ def main() -> None:
 
     # Datasets
     # Use a single dataset path
-    dataset_path = "/workspaces/SoofiTraining/data/tokenized/train_text_document"
+    dataset_path = "/data/fineweb_100B/tokenized/train_text_document"
     datasets = [dataset_path]
 
     config.dataset.blend = [datasets, None]
