@@ -50,3 +50,30 @@ The documentation mentions a state machine for handling reruns. We found in `meg
 *   **Performance vs. Stability:** For a multi-month run, what `precision_config` settings (e.g., FP8, BF16-mixed) are currently considered the most stable for Llama 3 architectures? (See `src/megatron/bridge/recipes/llama.py` for default configs).
 *   **Exit Codes:** We observed in `megatron/core/rerun_state_machine.py` that the system uses **Exit Code 17** (`EXIT_CODE_FAILED_ON_RESULT_VALIDATION`) for validation failures and **Exit Code 16** (`EXIT_CODE_RESUME_TO_DISAMBIGUATE`) for cross-node checks.
     *   **Question:** How should our SLURM launch script intercept and handle these specific exit codes to ensure the correct requeue behavior?
+
+Based on the nvcr.io/nvidia/nemo:25.11.nemotron_3_nano docker container image. 
+
+## 5. Data Preprocessing
+*   **Shuffling** We found documentation on data preprocessing [here](https://github.com/NVIDIA-NeMo/Megatron-Bridge/tree/main/tutorials/data/dclm), where it is stated to shuffle the `.jsonl` files before they are preprocessed to `bin/idx` format. However, to our understanding, the samples in `GPTDataset` are shuffled anyway using the `shuffle_index`. Is our understanding correct?
+*   **Preprocessing Performance**  
+    * When using e.g. 32 workers with `Megatron-LM/tools/preprocess_data.py`, most of the workers seem to idle. What could be the issue here?  
+    * We compared also the preprocessing time   of Megatron-LM to Modalities using the `time` command:  
+        Modalities (using all CPUs by default):
+        ```
+        real    5m10.994s
+        user    737m22.042s
+        sys     9m18.960s
+        ```
+        Megatron with 32 workers:
+        ```
+        real    35m54.626s
+        user    484m28.637s
+        sys     13m23.189s
+        ```
+        Besides Megatron having a lower total CPU usage time (`user` + `sys`), the wall clock time is 7 times slower (`real`). Increasing the number of workers does not seem to help. How can we lower `real`?
+
+*   **Merging Datasets**
+    What is the preferred order of merging and preprocessing datasets? We found multiple ways to do this:
+    * Option A: According to this [tutorial](https://github.com/NVIDIA-NeMo/Megatron-Bridge/tree/main/tutorials/data/dclm#merging-files), multiple `.jsonl` should first be merged into a single one, which is then preprocessed to `bin/idx` and used in pretraining
+    * Option B: Preprocess each `.jsonl` file separately and then use [merge_datasets.py](https://github.com/NVIDIA/Megatron-LM/blob/main/tools/merge_datasets.py) to merge the `bin/idx` files into a single file
+    * Option C: Preprocess each `.jsonl` file separately and just pass the multiple `bin/idx` to Megatrons [`BlendedDataset`](https://docs.nvidia.com/megatron-core/developer-guide/0.15.0/apidocs/core/core.datasets.blended_dataset.html#module-core.datasets.blended_dataset) without merging them beforehand
