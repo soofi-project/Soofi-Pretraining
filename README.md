@@ -4,9 +4,10 @@ This repository contains all the scripts and documentation to train a 70B-100B o
 
 ## Structure
 
-*   `scripts/`: Generic execution scripts (training, data processing).
+*   `scripts/`: Generic execution scripts (caching tokenizer and model configs, synching wandb, etc.).
 *   `notebooks/`: Tutorials and interactive walkthroughs.
 *   `examples/`: Ready-to-run examples and templates.
+*   `pretraining/`: Pretraining scripts.
 *   `src/`: Custom recipes and utility code.
 
 ## Training
@@ -49,8 +50,8 @@ For a seamless development experience in VS Code, you can use the following `.de
 ### 2. Prepare Data
 Ensure your data is tokenized in Megatron format (`.bin` and `.idx`).
 Prefixes for the datasets used in examples:
-*   `/workspaces/data/dataset_1/tokenized/train_text_document`
-*   `/workspaces/data/dataset_2/tokenized/train_text_document`
+*   `/data/dataset_1/tokenized/train_text_document`
+*   `/data/dataset_2/tokenized/train_text_document`
 
 ### 3. Run Ablations
 Use the standalone example script for a 1B model on 2 GPUs. Modify it to your needs. 
@@ -62,10 +63,17 @@ torchrun --standalone --nproc_per_node=2 template_recipe.py
 
 ### 4. Run Pretraining 
 
+#### Single node 
 ```bash
 cd pretraining/
 torchrun --standalone --nproc_per_node=4 pretrain.py
 ```
+
+#### HPC-systems 
+
+For slurm-based pretraining runs take a look at the slurm script pretraining/pretrain.sh and adapt it to your needs. 
+
+NOTE: for hpc environments with no internet access on compute nodes, make sure that you first run the script `scripts/download_tokenizer.sh`. This downloads and caches the tokenizer and model config.
 
 ### Checkpointing
 
