@@ -5,6 +5,10 @@
 ---
 
 ## 1. Resiliency & Automation (`RerunStateMachineConfig`)
+**Source Files:**
+*   Core Logic: `megatron/core/rerun_state_machine.py`
+*   Initialization: `src/megatron/bridge/training/initialize.py`
+
 The documentation mentions a state machine for handling reruns. We found in `megatron/core/rerun_state_machine.py` (Megatron-LM Core) that it uses a sophisticated multi-stage validation:
 1.  **Stage 1 (Initial Run):** Detect failure.
 2.  **Stage 2 (In-Place Rerun):** Rerun on same GPU to check for transient hardware errors.
@@ -17,10 +21,18 @@ The documentation mentions a state machine for handling reruns. We found in `meg
     *   **Question:** Does this guarantee bit-level determinism during the Stage 2/3 reruns?
 
 ## 2. Numerical Stability (`check_for_spiky_loss`)
+**Source Files:**
+*   Loss Calculation: `src/megatron/bridge/training/losses.py`
+*   Validation Logic: `megatron/core/rerun_state_machine.py`
+
 *   **Mathematical Heuristic:** We found `SPIKY_LOSS_FACTOR = 10` hardcoded in `src/megatron/bridge/training/losses.py` (Megatron Bridge). The `is_unexpectedly_large` method in `megatron/core/rerun_state_machine.py` uses this factor against a moving max value over 100 samples.
     *   **Question:** Doesn't this value depend on the network architecture and size chosen? Is there a way to make this factor dynamic or scheduler-aware?
 
 ## 3. Production Tooling & Orchestration
+**Source Files:**
+*   In-Process Restart: `src/megatron/bridge/training/inprocess_restart.py`
+*   Configuration: `src/megatron/bridge/training/config.py` (`InProcessRestartConfig`)
+
 *   **In-Process Restart:** We noticed `megatron.bridge` supports `InProcessRestartConfig` which wraps the training loop using `nvidia_resiliency_ext.inprocess` (see `src/megatron/bridge/training/inprocess_restart.py`).
     *   **Question:** How does this relate to the SLURM-level requeue? Does it handle "soft" errors (like NCCL timeouts) internally without releasing the SLURM allocation?
     *   **Question:** What are the hardware requirements for `nvidia_resiliency_ext`? Does it require specific driver versions or InfiniBand configurations to successfully "clean up" a hung process group in-place?
@@ -29,9 +41,12 @@ The documentation mentions a state machine for handling reruns. We found in `meg
 *   **Health Monitoring:** Are there sidecar tools (daemons) recommended for detecting NCCL hangs or GPU bus errors before they lead to a full cluster crash?
 
 ## 4. Operational Best Practices
+**Source Files:**
+*   Config Loading: `src/megatron/bridge/models/hf_pretrained/safe_config_loader.py`
+*   Reference Recipes: `src/megatron/bridge/recipes/llama.py`
+*   Exit Codes: `megatron/core/rerun_state_machine.py`
+
 *   **Air-Gapped/Cached Runs:** For long-term runs, what is the best practice for localizing Hugging Face configs/tokenizers to prevent network timeouts from failing a resume? (We noted `src/megatron/bridge/models/hf_pretrained/safe_config_loader.py` has retry logic but requires initial access).
 *   **Performance vs. Stability:** For a multi-month run, what `precision_config` settings (e.g., FP8, BF16-mixed) are currently considered the most stable for Llama 3 architectures? (See `src/megatron/bridge/recipes/llama.py` for default configs).
 *   **Exit Codes:** We observed in `megatron/core/rerun_state_machine.py` that the system uses **Exit Code 17** (`EXIT_CODE_FAILED_ON_RESULT_VALIDATION`) for validation failures and **Exit Code 16** (`EXIT_CODE_RESUME_TO_DISAMBIGUATE`) for cross-node checks.
     *   **Question:** How should our SLURM launch script intercept and handle these specific exit codes to ensure the correct requeue behavior?
-
-Based on the nvcr.io/nvidia/nemo:25.11.nemotron_3_nano docker container image. 
