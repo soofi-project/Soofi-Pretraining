@@ -27,7 +27,7 @@ We strongly suggest using NVIDIA's pre-configured containers, which include opti
 For HPC environments where Docker is not available, you can pull the image as a `.sif` file:
 
 ```bash
-apptainer pull nemo-25-09.sif docker://nvcr.io/nvidia/nemo:25.09.nemotron_nano_v2_vl
+apptainer pull nemo_25_11.sif docker://nvcr.io/nvidia/nemo:25.11.nemotron_3_nano
 ```
 
 **VS Code Dev Container Setup**
@@ -36,7 +36,7 @@ For a seamless development experience in VS Code, you can use the following `.de
 ```json
 {
     "name": "NeMo Dev",
-    "image": "nvcr.io/nvidia/nemo:25.09.nemotron_nano_v2_vl",
+    "image": "nvcr.io/nvidia/nemo:25.11.nemotron_3_nano",
     "runArgs": [
         "--network", "host",
         "--gpus", "all",
@@ -73,7 +73,9 @@ torchrun --standalone --nproc_per_node=4 pretrain.py
 
 For slurm-based pretraining runs take a look at the slurm script pretraining/pretrain.sh and adapt it to your needs. 
 
-NOTE: for hpc environments with no internet access on compute nodes, make sure that you first run the script `scripts/download_tokenizer.sh`. This downloads and caches the tokenizer and model config.
+NOTE: for hpc environments with no internet access on compute nodes, make sure that you first run the script `scripts/download_tokenizer.sh`. This downloads and caches the tokenizer and model config. 
+
+You can sync your offline experiments with wandb by running `scripts/sync_wandb.sh`.
 
 ### Checkpointing
 
