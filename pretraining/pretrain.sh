@@ -9,7 +9,7 @@
 #SBATCH --account=euhpc_e05_119
 #SBATCH --partition=boost_usr_prod
 #SBATCH --qos=normal #boost_qos_dbg
-#SBATCH --nodes=2
+#SBATCH --nodes=4
 #SBATCH --ntasks-per-node=4
 #SBATCH --cpus-per-task=8
 #SBATCH --gpus-per-node=4
@@ -63,8 +63,8 @@ NUM_RANKS=$((SLURM_NNODES * SLURM_NTASKS_PER_NODE))
 # NCCL environment variables
 export TORCH_NCCL_ASYNC_ERROR_HANDLING=1
 export NCCL_ASYNC_ERROR_HANDLING=1
-# export NCCL_DEBUG=INFO
-# export NCCL_DEBUG_SUBSYS=INIT,ENV,GRAPH
+export NCCL_DEBUG=INFO
+export NCCL_DEBUG_SUBSYS=INIT,ENV,GRAPH
 # export NCCL_IB_RETURN_ASYNC_EVENTS=1
 
 # NeMo environment variables
@@ -117,8 +117,10 @@ MASTER_PORT=$(( 15000 + SLURM_JOB_ID % 20000 ))
 WORLD_SIZE=$(( SLURM_NNODES * SLURM_NTASKS_PER_NODE ))
 export MASTER_ADDR MASTER_PORT WORLD_SIZE
 
-srun --ntasks-per-node=1 \
-    --mpi=pmix_v3 \
+srun --mpi=pmix_v3 \
+    --ntasks=$SLURM_JOB_NUM_NODES \
+    --ntasks-per-node=1 \
+    --cpu-bind=none \
     --output="$EXPERIMENT_DIR/slurm-srun-%j.out" \
     --error="$EXPERIMENT_DIR/slurm-srun-%j.err" \
     singularity exec --nv \
