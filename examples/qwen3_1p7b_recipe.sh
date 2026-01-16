@@ -122,6 +122,7 @@ srun --mpi=pmix_v3 \
     --bind "${CONTAINER_BIND_SRC}:${CONTAINER_BIND_DST}" \
     --bind "$DATA_ROOT:/data" \
     --bind "${PROJECT_ROOT}/.hf_cache:/hf_cache" \
+    --bind "${PROJECT_ROOT}/tokenizer:/tokenizer" \
     --pwd "$EXPERIMENT_DIR" \
     "$NEMO_IMAGE" \
     torchrun \
