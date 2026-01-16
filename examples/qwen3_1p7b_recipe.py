@@ -52,7 +52,6 @@ def main() -> None:
     # Checkpointing
     config.checkpoint.async_save = True 
     config.checkpoint.save = "checkpoints/qwen3_1p7b"
-    config.checkpoint.load = "checkpoints/qwen3_1p7b"
     config.checkpoint.save_interval = 500
     
     config.tokenizer.tokenizer_model = "/tokenizer/Qwen_Qwen3-1.7B/"
