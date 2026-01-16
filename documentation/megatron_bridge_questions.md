@@ -89,9 +89,6 @@ The documentation mentions a state machine for handling reruns. We found in `meg
     * Option B: Preprocess each `.jsonl` file separately and then use [merge_datasets.py](https://github.com/NVIDIA/Megatron-LM/blob/main/tools/merge_datasets.py) to merge the `bin/idx` files into a single file
     * Option C: Preprocess each `.jsonl` file separately and just pass the multiple `bin/idx` to Megatrons [`BlendedDataset`](https://docs.nvidia.com/megatron-core/developer-guide/0.15.0/apidocs/core/core.datasets.blended_dataset.html#module-core.datasets.blended_dataset) without merging them beforehand
 
-
-Based on the nvcr.io/nvidia/nemo:25.11.nemotron_3_nano docker container image. 
-
 ## 6. Straggler Detection (`NVRx` vs. Native)
 **Source Files:**
 *   Manager Implementation: `src/megatron/bridge/training/nvrx_straggler.py`
