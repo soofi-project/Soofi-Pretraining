@@ -59,9 +59,11 @@ The documentation mentions a state machine for handling reruns. We found in `meg
     *   **Question:** How should our SLURM launch script intercept and handle these specific exit codes to ensure the correct requeue behavior? Example SLURM scripts would be useful. 
 
 ## 5. Data Preprocessing
-*   **Shuffling** We found documentation on data preprocessing [here](https://github.com/NVIDIA-NeMo/Megatron-Bridge/tree/main/tutorials/data/dclm), where it is stated to shuffle the `.jsonl` files before they are preprocessed to `bin/idx` format. However, to our understanding, the samples in `GPTDataset` are shuffled anyway using the `shuffle_index`. Is our understanding correct?
+*   **Shuffling** We found documentation on data preprocessing [here](https://github.com/NVIDIA-NeMo/Megatron-Bridge/tree/main/tutorials/data/dclm), where it is stated to shuffle the `.jsonl` files before they are preprocessed to `bin/idx` format. However, to our understanding, the samples in `GPTDataset` are shuffled anyway using the `shuffle_index`.
+    * **Question:** Is our understanding correct? Is it redundant to shuffle the `.jsonl` files the samples are shuffled anyway during pretraing?
 *   **Preprocessing Performance**  
-    * When using e.g. 32 workers with `Megatron-LM/tools/preprocess_data.py`, most of the workers seem to idle. What could be the issue here?  
+    * When using e.g. 32 workers with `Megatron-LM/tools/preprocess_data.py`, most of the workers seem to idle. 
+        * **Question:** What could be the reasons for idling processes? How can we improve CPU utilization?
     * We compared also the preprocessing time   of Megatron-LM to Modalities using the `time` command:  
         Modalities (using all CPUs by default):
         ```
@@ -75,16 +77,17 @@ The documentation mentions a state machine for handling reruns. We found in `meg
         user    484m28.637s
         sys     13m23.189s
         ```
-        Besides Megatron having a lower total CPU usage time (`user` + `sys`), the wall clock time is 7 times slower (`real`). Increasing the number of workers does not seem to help. How can we lower `real`?
+        Besides Megatron having a lower total CPU usage time (`user` + `sys`), the wall clock time is 7 times slower (`real`). Increasing the number of workers does not seem to help. 
+        * **Question:** How can we lower `real`?
 
 *   **Merging Datasets**
-    What is the preferred order of merging and preprocessing datasets? We found multiple ways to do this:
+    Our pretraining dataset consists of multiple `.jsonl` files.
+    * **Question:** What is the preferred order of merging and preprocessing datasets for pretraining? 
+
+    We found multiple ways to do this:
     * Option A: According to this [tutorial](https://github.com/NVIDIA-NeMo/Megatron-Bridge/tree/main/tutorials/data/dclm#merging-files), multiple `.jsonl` should first be merged into a single one, which is then preprocessed to `bin/idx` and used in pretraining
     * Option B: Preprocess each `.jsonl` file separately and then use [merge_datasets.py](https://github.com/NVIDIA/Megatron-LM/blob/main/tools/merge_datasets.py) to merge the `bin/idx` files into a single file
     * Option C: Preprocess each `.jsonl` file separately and just pass the multiple `bin/idx` to Megatrons [`BlendedDataset`](https://docs.nvidia.com/megatron-core/developer-guide/0.15.0/apidocs/core/core.datasets.blended_dataset.html#module-core.datasets.blended_dataset) without merging them beforehand
-
-
-Based on the nvcr.io/nvidia/nemo:25.11.nemotron_3_nano docker container image. 
 
 ## 6. Straggler Detection (`NVRx` vs. Native)
 **Source Files:**
