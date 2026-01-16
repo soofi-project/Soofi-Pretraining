@@ -3,7 +3,8 @@
 # Expected .env (not tracked): HF_TOKEN=<your_hf_token>
 
 # Set the model ID for the tokenizer to download
-MODEL_ID="meta-llama/Meta-Llama-3.1-8B"
+MODEL_ID="Qwen/Qwen3-1.7B"
+# MODEL_ID="meta-llama/Meta-Llama-3.1-8B"
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]:-$0}")" && pwd)"
 ENV_FILE="$SCRIPT_DIR/.env"
