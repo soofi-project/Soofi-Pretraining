@@ -116,3 +116,9 @@ We found two distinct straggler detection mechanisms in the codebase:
     *   `use_persistent_ckpt_worker: True` (default) is recommended for efficiency.
 *   **Implementation:** The code uses background threads/processes to offload the disk I/O, allowing training to proceed.
     *   **Question:** Are there any known issues with `torch_dist` format compatibility when resuming on a different cluster topology (e.g., changing node count)?
+
+## 8. Evaluating Megatron-Bridge checkpoints with NeMo Evaluator
+
+* The intended way seems to be to host the checkpoint via Nvidia Export-Deploy and using the resulting enpoint in Evaluator.
+* **Question**: How to setup Export-Deploy for Megatron-Bridge checkpoints correctly?
+* **Question**: Which inference backends work with M-Bridge checkpoints?
