@@ -32,13 +32,18 @@ The documentation mentions a state machine for handling reruns. We found in `meg
 **Source Files:**
 *   In-Process Restart: `src/megatron/bridge/training/inprocess_restart.py`
 *   Configuration: `src/megatron/bridge/training/config.py` (`InProcessRestartConfig`)
+*   Profiling Implementation: `src/megatron/bridge/training/profiling.py`
+*   Profiling Configuration: `src/megatron/bridge/training/config.py` (`ProfilingConfig`)
 
 *   **In-Process Restart:** We noticed `megatron.bridge` supports `InProcessRestartConfig` which wraps the training loop using `nvidia_resiliency_ext.inprocess` (see `src/megatron/bridge/training/inprocess_restart.py`).
     *   **Question:** How does this relate to the SLURM-level requeue? Does it handle "soft" errors (like NCCL timeouts) internally without releasing the SLURM allocation?
     *   **Question:** What are the hardware requirements for `nvidia_resiliency_ext`? Does it require specific driver versions or InfiniBand configurations to successfully "clean up" a hung process group in-place?
 *   **Orchestration Layer:** Does NVIDIA recommend using the high-level NeMo Framework Launcher to manage SLURM jobs and restarts, or is Megatron Bridge designed to be the primary orchestrator for resiliency?
-*   **Reference Recipes:** Is there a "Golden YAML" or reference Python recipe that enables all resiliency features (async checkpointing, heartbeat monitoring, loss checks) in one place?
+*   **Reference Recipes:** Is there a YAML or reference Python recipe that enables all resiliency features (async checkpointing, heartbeat monitoring, loss checks) in one place?
 *   **Health Monitoring:** Are there sidecar tools (daemons) recommended for detecting NCCL hangs or GPU bus errors before they lead to a full cluster crash?
+*   **Network & Performance Monitoring (`ProfilingConfig`):** The codebase supports `nsys` (Nsight Systems) and PyTorch Profiler via `ProfilingConfig`. We did not find specific "network health" monitors (like packet loss counters or NCCL bandwidth gauges) built directly into the Bridge.
+    *   **Question:** Does NVIDIA recommend running a sidecar (like `dcgm-exporter` or a NCCL flight recorder) for real-time network health monitoring during the run?
+    *   **Question:** Are there any specific `nsys` profiling recipes (e.g., specific trace options) that you find most useful for debugging stragglers in this specific framework?
 
 ## 4. Operational Best Practices
 **Source Files:**
@@ -46,12 +51,12 @@ The documentation mentions a state machine for handling reruns. We found in `meg
 *   Reference Recipes: `src/megatron/bridge/recipes/llama.py`
 *   Exit Codes: `megatron/core/rerun_state_machine.py`
 
-*   **Air-Gapped/Cached Runs:** For long-term runs, what is the best practice for localizing Hugging Face configs/tokenizers to prevent network timeouts from failing a resume? (We noted `src/megatron/bridge/models/hf_pretrained/safe_config_loader.py` has retry logic but requires initial access).
+*   **Air-Gapped/Cached Runs:** For long-term runs, what is the best practice for localizing Hugging Face configs/tokenizers to prevent network timeouts from failing a resume? (We noted `src/megatron/bridge/models/hf_pretrained/safe_config_loader.py` has retry logic but requires initial access). Currently we download and cache the relevant files (see scripts/download_tokenizer.sh).
+    *   **Question:** What is the recommended approach?
+
 *   **Performance vs. Stability:** For a multi-month run, what `precision_config` settings (e.g., FP8, BF16-mixed) are currently considered the most stable for Llama 3 architectures? (See `src/megatron/bridge/recipes/llama.py` for default configs).
 *   **Exit Codes:** We observed in `megatron/core/rerun_state_machine.py` that the system uses **Exit Code 17** (`EXIT_CODE_FAILED_ON_RESULT_VALIDATION`) for validation failures and **Exit Code 16** (`EXIT_CODE_RESUME_TO_DISAMBIGUATE`) for cross-node checks.
-    *   **Question:** How should our SLURM launch script intercept and handle these specific exit codes to ensure the correct requeue behavior?
-
-Based on the nvcr.io/nvidia/nemo:25.11.nemotron_3_nano docker container image. 
+    *   **Question:** How should our SLURM launch script intercept and handle these specific exit codes to ensure the correct requeue behavior? Example SLURM scripts would be useful. 
 
 ## 5. Data Preprocessing
 *   **Shuffling** We found documentation on data preprocessing [here](https://github.com/NVIDIA-NeMo/Megatron-Bridge/tree/main/tutorials/data/dclm), where it is stated to shuffle the `.jsonl` files before they are preprocessed to `bin/idx` format. However, to our understanding, the samples in `GPTDataset` are shuffled anyway using the `shuffle_index`. Is our understanding correct?
@@ -77,3 +82,37 @@ Based on the nvcr.io/nvidia/nemo:25.11.nemotron_3_nano docker container image.
     * Option A: According to this [tutorial](https://github.com/NVIDIA-NeMo/Megatron-Bridge/tree/main/tutorials/data/dclm#merging-files), multiple `.jsonl` should first be merged into a single one, which is then preprocessed to `bin/idx` and used in pretraining
     * Option B: Preprocess each `.jsonl` file separately and then use [merge_datasets.py](https://github.com/NVIDIA/Megatron-LM/blob/main/tools/merge_datasets.py) to merge the `bin/idx` files into a single file
     * Option C: Preprocess each `.jsonl` file separately and just pass the multiple `bin/idx` to Megatrons [`BlendedDataset`](https://docs.nvidia.com/megatron-core/developer-guide/0.15.0/apidocs/core/core.datasets.blended_dataset.html#module-core.datasets.blended_dataset) without merging them beforehand
+
+
+Based on the nvcr.io/nvidia/nemo:25.11.nemotron_3_nano docker container image. 
+
+## 6. Straggler Detection (`NVRx` vs. Native)
+**Source Files:**
+*   Manager Implementation: `src/megatron/bridge/training/nvrx_straggler.py`
+*   Configuration: `src/megatron/bridge/training/config.py` (`NVRxStragglerDetectionConfig`, `StragglerDetectionConfig`)
+*   Integration: `src/megatron/bridge/training/train.py` (calls `check_nvrx_straggler_detection`)
+*   State Management: `src/megatron/bridge/training/state.py` (holds `nvrx_straggler_manager`)
+
+We found two distinct straggler detection mechanisms in the codebase:
+1.  **Native `StragglerDetector`:** Configured via `StragglerDetectionConfig` (field `straggler`). It seems to be a lightweight, timer-based logger used in `maybe_report_stragglers`.
+2.  **NVRx Straggler Detection:** Configured via `NVRxStragglerDetectionConfig` (field `nvrx_straggler`). This uses `nvidia_resiliency_ext` and wraps the `train_step`. It has options like `calc_relative_gpu_perf` and `calc_individual_gpu_perf` with configurable thresholds (default 0.7).
+
+*   **Integration:** In `train.py`, the `NVRx` manager is checked at the end of every step. If `stop_if_detected=True`, it triggers a checkpoint and exits.
+    *   **Question:** Which mechanism is recommended for production Llama 3 (approx 70/100B parameter model) pretraining? Is `nvidia_resiliency_ext` required for the "advanced" detection?
+    *   **Question:** The default `gpu_relative_perf_threshold` is 0.7. Is this too aggressive/conservative for large-scale runs?
+    *   **Question:** If `stop_if_detected` is set to `True`, does the `rerun_state_machine` handle the restart automatically, or does it rely on SLURM to requeue the job?
+    *   **Question:** Does `nvidia_resiliency_ext` provide diagnostics to identify *which* component (compute vs. comms) is causing the straggler behavior?
+    *   **Question:** Do you have a reference script where this feature is being used? 
+
+## 7. Async Checkpointing (`CheckpointConfig`)
+**Source Files:**
+*   Implementation: `src/megatron/bridge/training/checkpointing.py` (see `maybe_finalize_async_save`, `schedule_async_save`)
+*   Configuration: `src/megatron/bridge/training/config.py` (`CheckpointConfig`)
+
+*   **Support:** We confirmed that Megatron Bridge supports asynchronous checkpointing via `AsyncCallsQueue`.
+*   **Requirements:**
+    *   `async_save: True` in `CheckpointConfig`.
+    *   `ckpt_format: "torch_dist"` (Distributed Checkpointing) is strictly required.
+    *   `use_persistent_ckpt_worker: True` (default) is recommended for efficiency.
+*   **Implementation:** The code uses background threads/processes to offload the disk I/O, allowing training to proceed.
+    *   **Question:** Are there any known issues with `torch_dist` format compatibility when resuming on a different cluster topology (e.g., changing node count)?
