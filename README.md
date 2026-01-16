@@ -73,9 +73,20 @@ torchrun --standalone --nproc_per_node=4 pretrain.py
 
 For slurm-based pretraining runs take a look at the slurm script pretraining/pretrain.sh and adapt it to your needs. 
 
-NOTE: for hpc environments with no internet access on compute nodes, make sure that you first run the script `scripts/download_tokenizer.sh`. This downloads and caches the tokenizer and model config. 
+NOTE: for hpc environments with no internet access on compute nodes, make sure that you 
+1) first run the script to download and cache the tokenizer and model config. Ensure that you select the correct MODEL_ID! If you want to work with a member of the qwen family you might want to use `Qwen/Qwen3-1.7B"`.  
 
-You can sync your offline experiments with wandb by running `scripts/sync_wandb.sh`.
+```bash
+sh scripts/download_tokenizer_and_model_config_container.sh
+```
+
+2) set the correct tokenizer name in your recipe via
+
+```python 
+config.tokenizer.tokenizer_model = "/tokenizer/Qwen_Qwen3-1.7B/"
+```
+
+3) sync your offline experiments with wandb by running `scripts/sync_wandb_container.sh`.
 
 ### Checkpointing
 
