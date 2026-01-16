@@ -36,7 +36,7 @@ def main() -> None:
     # Global batch size of approx 1M tokens. 
     config.train.global_batch_size = 256
     # With 4 nodes, 4 GPUs per node, the max mbs is 2 to fit in memory. 
-    config.train.micro_batch_size = 2
+    config.train.micro_batch_size = 1
 
     # NOTE currently no evaluation is triggered. If you want to create an eval dataset 
     # enable the dataset split below and uncomment the eval lines
