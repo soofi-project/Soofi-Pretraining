@@ -13,7 +13,7 @@ load_dotenv(find_dotenv())
 
 def main() -> None:
     # Configuration
-    config = qwen3_1p7b_pretrain_config()
+    config = qwen3_1p7b_pretrain_config(hf_path="/tokenizer/Qwen_Qwen3-1.7B/")
 
     model_name = "qwen3_1p7b"
     exp_name = f"{model_name}-pretrain"
