@@ -25,7 +25,7 @@ module purge
 # NOTE CHANGE BELOW NEEDED FOR YOUR SYSTEM !!!
 # ============================================================================
 
-PROJECT_ROOT="/leonardo_work/EUHPC_E05_119/dfitzek0/distributed_training"
+PROJECT_ROOT="/leonardo_work/EUHPC_E05_119/dfitzek0/SoofiTraining"
 DATA_ROOT="/leonardo_work/EUHPC_E05_119/dfitzek0/data"
 CHECKPOINTS_ROOT="/leonardo_scratch/large/userexternal/dfitzek0/checkpoints"
 RUN_SCRIPT="llama31_8b_recipe.py"
@@ -48,8 +48,8 @@ cp "${RUN_SCRIPT}" "${EXPERIMENT_DIR}/"
 cp "$0" "${EXPERIMENT_DIR}/"
 
 # Container paths
-NEMO_IMAGE="/leonardo_work/EUHPC_D21_101/deployment/singularity/images/nemo_container_25_11_nemotron_3_nano.sif"
-NCCL_TESTS_CONTAINER_IMAGE="/leonardo_work/EUHPC_D21_101/deployment/singularity/images/nemo_container_25_11_nemotron_3_nano_with_mpi.sif"
+NEMO_IMAGE="/leonardo_work/EUHPC_D21_101/deployment/singularity/images/nemo_25_11_nccl_2_29_2.sif"
+NCCL_TESTS_CONTAINER_IMAGE="/leonardo_work/EUHPC_D21_101/deployment/singularity/images/nemo_25_11_nccl_2_29_2.sif"
 
 # Container bind mounts
 CONTAINER_BIND_SRC=${PROJECT_ROOT}
@@ -83,7 +83,7 @@ echo "Starting NCCL Tests"
 echo "=========================================="
 
 TEST_NAME="all_reduce_perf"
-TEST_CMD="/nccl-tests/build/${TEST_NAME}"
+TEST_CMD="/opt/nccl-tests/build/${TEST_NAME}"
 TEST_ARGS="-b 8 -e 8G -f 2 -g 1 -d float"
 
 NCCL_TEST_LOG_FOLDER="${NCCL_TESTS_CONTAINER_EXPERIMENT_ROOT}/${NUM_RANKS}/${SLURM_JOB_ID}"
