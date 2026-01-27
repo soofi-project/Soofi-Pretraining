@@ -26,15 +26,14 @@
 
 
 # Ensure both arguments are provided
-if [ "$#" -ne 3 ]; then
-    echo "Usage: $0 <root_directory> <data_directory> <output_file>" >&2
+if [ "$#" -ne 2 ]; then
+    echo "Usage: $0 <root_directory> <output_file>" >&2
     exit 1
 fi
 
 # Assign arguments to variables
 ROOT_DIR="$1"
-DATA_DIR="$2"
-OUTPUT_FILE="$3"
+OUTPUT_FILE="$2"
 
 mkdir -p $(dirname "$OUTPUT_FILE")
 
@@ -46,11 +45,8 @@ else
     exit 1
 fi
 
-REL_DATA_DIR=$(realpath --relative-to="$ROOT_DIR" "$DATA_DIR")
-
-
-# Find all .jsonl files and save the relative paths to the output file
-find $REL_DATA_DIR -type f -name "*.jsonl" -print0 | tr '\0' '\n' > "$OUTPUT_FILE"
+# Find all .jsonl files and save the absolute paths to the output file
+find "$(pwd)" -type f -name "*.jsonl" -print0 | tr '\0' '\n' > "$OUTPUT_FILE"
 if [ $? -eq 0 ]; then
     echo "File list saved to $OUTPUT_FILE"
 else
