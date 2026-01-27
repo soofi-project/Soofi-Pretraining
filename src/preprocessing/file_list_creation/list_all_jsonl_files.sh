@@ -45,8 +45,8 @@ else
     exit 1
 fi
 
-# Find all .jsonl files and save the absolute paths to the output file
-find "$(pwd)" -type f -name "*.jsonl" -print0 | tr '\0' '\n' > "$OUTPUT_FILE"
+# Find all .jsonl files and save the relative paths to the output file
+find . -type f -name "*.jsonl" -print0 | tr '\0' '\n' > "$OUTPUT_FILE"
 if [ $? -eq 0 ]; then
     echo "File list saved to $OUTPUT_FILE"
 else
