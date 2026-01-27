@@ -1,0 +1,72 @@
+# Requires:
+# - Docker
+# - Python venv outside of Docker container with `python -m pip install nemo-evaluator-launcher`
+#
+# Notes:
+# - Adapt checkpoint_path, served_model_name and tokenizer as needed.
+# - Make sure HF_TOKEN env var is set to access gated models and tokenizers.
+# - Comment out limit_samples for full evaluation runs!
+#
+# Execute via:
+#   `nemo-evaluator-launcher run --config path/to/nemo_evaluator_example_config.yaml`
+#
+# Check status via:
+# - `nemo-evaluator-launcher status <invocation_id> --json`
+#
+# ⚠️  WARNING from Nvidia example configs: 
+#     Always run full evaluations (without limit_samples) for actual benchmark results.
+#     Using a subset of samples is solely for testing configuration and setup.
+#     Results from such test runs should NEVER be used to compare models or
+#     report benchmark performance.
+
+
+defaults:
+  - execution: local
+  - deployment: vllm
+  - _self_
+
+execution:
+  output_dir: llama_local
+  env_vars:
+    deployment:
+      HF_TOKEN: ${oc.env:HF_TOKEN}  # needed if accessing gated models or tokenizers
+      CUDA_VISIBLE_DEVICES: "4,5"
+
+# specify deployment arguments
+deployment:
+  checkpoint_path: /raid/s3/opengptx/timm/dev/SoofiTraining/eval2/checkpoints/hf_exports/llama32_1b_iter50_from_megatron
+  # hf_model_handle: none
+  served_model_name: meta-llama/Llama-3.2-1B
+  tensor_parallel_size: 2
+  data_parallel_size: 1
+  extra_args: "--max-model-len 4096"
+
+# specify the benchmarks to evaluate
+evaluation:
+  # global config settings that apply to all tasks, unless overridden by task-specific config
+  nemo_evaluator_config:
+    config:
+      params:
+        request_timeout: 3600  # timeout for API request in seconds
+        parallelism: 1  # 1 parallel request to avoid overloading the server
+        limit_samples: 10 # FIXME TODO comment for any real run
+        extra:  # for log-probability tasks like piqa, you need to specify the tokenizer
+          tokenizer: meta-llama/Llama-3.2-1B  # or use a path to locally stored checkpoint
+          tokenizer_backend: huggingface      # or "tiktoken"
+  env_vars:
+      HF_TOKEN: HF_TOKEN  # needed to access the tokenizer on the client side
+  tasks:
+    # WARNING: Chat tasks require a chat template!
+    # Check available tasks via `nemo-evaluator-launcher ls tasks`
+    - name: lm-evaluation-harness.global_mmlu_full_de  # completions
+    - name: lm-evaluation-harness.gsm8k  # completions
+    - name: lm-evaluation-harness.hellaswag_multilingual  # completions
+    - name: lm-evaluation-harness.truthfulqa  # chat
+    - name: safety_eval.aegis_v2  # chat
+    - name: bigcode-evaluation-harness.humaneval  # completions
+    - name: simple_evals.mmlu_de  # chat
+    - name: simple_evals.mmlu_fr  # chat
+    - name: simple_evals.mmlu_en  # chat
+    - name: simple_evals.mmlu_it  # chat
+    - name: simple_evals.mmlu_es  # chat
+    - name: nemo_skills.ns_ruler  # chat 
