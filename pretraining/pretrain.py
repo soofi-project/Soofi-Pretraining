@@ -76,6 +76,18 @@ def main() -> None:
     # This ensures 'Eval Loss' is calculated on unseen data
     # config.dataset.split = "99,1,0"
 
+    # Profiling (Optional)
+    # When using NSys profiling, launch your training script with the NSys command wrapper:
+    # nsys profile -s none -o <profile_filepath> -t cuda,nvtx --force-overwrite true --capture-range=cudaProfilerApi --capture-range-end=stop python <path_to_script>
+    # check here for more details: https://docs.nvidia.com/nemo/megatron-bridge/latest/training/profiling.html
+    config.profiling = ProfilingConfig(
+        use_nsys_profiler=True,
+        profile_step_start=1,
+        profile_step_end=3,
+        profile_ranks=[0, 1],  # Profile first two ranks
+        record_shapes=False,   # Optional: record tensor shapes
+    )
+
     pretrain(config=config, forward_step_func=forward_step)
 
 
