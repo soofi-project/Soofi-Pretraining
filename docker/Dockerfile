@@ -22,11 +22,9 @@ RUN apt-get update && \
     apt-get install -y --no-install-recommends \
     build-essential \
     git \
-    openmpi-bin \
-    libopenmpi-dev \
     ca-certificates && \
     rm -rf /var/lib/apt/lists/*
 
 WORKDIR /opt/nccl-tests
 RUN git clone --depth=1 https://github.com/NVIDIA/nccl-tests.git . && \
-    make -j$(nproc) MPI=1 MPI_HOME=/usr/lib/x86_64-linux-gnu/openmpi
+    make -j$(nproc) MPI=1 MPI_HOME=/opt/hpcx/ompi
