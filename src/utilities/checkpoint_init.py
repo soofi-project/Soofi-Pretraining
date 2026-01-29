@@ -350,11 +350,10 @@ def main() -> None:
         model = build_model(config, args.model_class)
 
     LOGGER.info("Saving model checkpoint to %s", output_dir)
-    model.save_pretrained(
-        output_dir,
-        safe_serialization=True,
-        max_shard_size=args.max_shard_size,
-    )
+    save_kwargs = {"safe_serialization": True}
+    if args.max_shard_size is not None:
+        save_kwargs["max_shard_size"] = args.max_shard_size
+    model.save_pretrained(output_dir, **save_kwargs)
     config.save_pretrained(output_dir)
 
     LOGGER.info("Saving tokenizer files to %s", output_dir)
