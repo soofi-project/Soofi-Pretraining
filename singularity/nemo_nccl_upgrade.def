@@ -3,6 +3,7 @@ From: nvcr.io/nvidia/nemo:25.11.nemotron_3_nano
 
 %environment
     export NCCL_VERSION=2.29.2-1+cuda13.1
+    export NCCL_INSPECTOR_LIB=/opt/nccl-inspector/ext-profiler/inspector/libnccl-profiler-inspector.so
 
 %post
     export NCCL_VERSION=2.29.2-1+cuda13.1
@@ -27,3 +28,11 @@ From: nvcr.io/nvidia/nemo:25.11.nemotron_3_nano
     cd /opt/nccl-tests
     git clone --depth=1 https://github.com/NVIDIA/nccl-tests.git . && \
     make -j$(nproc) MPI=1 MPI_HOME=/opt/hpcx/ompi
+
+    # ---- NCCL Inspector ----
+    mkdir -p /opt/nccl-inspector
+    cd /opt/nccl-inspector
+    git clone --depth=1 https://github.com/NVIDIA/nccl.git . && \
+    cd ext-profiler/inspector && \
+    make -j$(nproc) && \
+    ln -s /opt/nccl-inspector/ext-profiler/inspector/libnccl-profiler-inspector.so /usr/local/lib/

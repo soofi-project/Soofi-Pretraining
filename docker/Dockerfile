@@ -28,3 +28,13 @@ RUN apt-get update && \
 WORKDIR /opt/nccl-tests
 RUN git clone --depth=1 https://github.com/NVIDIA/nccl-tests.git . && \
     make -j$(nproc) MPI=1 MPI_HOME=/opt/hpcx/ompi
+
+# ---- NCCL Inspector ----
+# Build the NCCL Inspector profiler plugin for communication observability
+WORKDIR /opt/nccl-inspector
+RUN git clone --depth=1 https://github.com/NVIDIA/nccl.git . && \
+    cd ext-profiler/inspector && \
+    make -j$(nproc) && \
+    ln -s /opt/nccl-inspector/ext-profiler/inspector/libnccl-profiler-inspector.so /usr/local/lib/
+
+ENV NCCL_INSPECTOR_LIB=/opt/nccl-inspector/ext-profiler/inspector/libnccl-profiler-inspector.so
