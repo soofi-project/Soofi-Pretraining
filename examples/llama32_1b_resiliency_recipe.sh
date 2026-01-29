@@ -28,43 +28,52 @@ module purge
 PROJECT_ROOT="/leonardo_work/EUHPC_E05_119/dfitzek0/distributed_training"
 DATA_ROOT="/leonardo_work/EUHPC_E05_119/dfitzek0/data"
 CHECKPOINTS_ROOT="/leonardo_scratch/large/userexternal/dfitzek0/checkpoints"
-MONITOR_LOGS_ROOT="/leonardo_scratch/large/userexternal/dfitzek0/monitor_logs"
+EXPERIMENT_DIR="${PROJECT_ROOT}/experiments/megatron-bridge-train-${SLURM_JOB_ID}"
 RUN_SCRIPT_NAME="llama32_1b_resiliency_recipe.py"
-RUN_SCRIPT="${PROJECT_ROOT}/examples/megatron-bridge/${RUN_SCRIPT_NAME}"
+RUN_SCRIPT="${PROJECT_ROOT}/examples/megatron-bridge/resilience_features/${RUN_SCRIPT_NAME}"
 
 # ============================================================================
 # NOTE CHANGE ABOVE NEEDED FOR YOUR SYSTEM !!!
 # ============================================================================
 
-EXPERIMENT_DIR="${PROJECT_ROOT}/experiments/megatron-bridge-train-${SLURM_JOB_ID}"
-NEMO_EXPERIMENT_ROOT="${EXPERIMENT_DIR}"
-
-# Create experiment directory
+# Create directories
 mkdir -p "${EXPERIMENT_DIR}"
-mkdir -p "${NEMO_EXPERIMENT_ROOT}"
 
 # Link checkpoints directory to experiment directory
 ln -s "${CHECKPOINTS_ROOT}" "${EXPERIMENT_DIR}/checkpoints"
-ln -s "${MONITOR_LOGS_ROOT}" "${EXPERIMENT_DIR}/monitor_logs"
 
+# Copy run script and this job script to experiment directory
 cp "${RUN_SCRIPT}" "${EXPERIMENT_DIR}/"
 cp "$0" "${EXPERIMENT_DIR}/"
 
 # Container paths
 CONTAINER_IMAGE="/leonardo_work/EUHPC_D21_101/deployment/singularity/images/nemo_25_11_nccl_2_29_2.sif"
-NCCL_TESTS_CONTAINER_IMAGE="/leonardo_work/EUHPC_D21_101/deployment/singularity/images/nemo_25_11_nccl_2_29_2.sif"
 
 # Container bind mounts
 CONTAINER_BIND_SRC=${PROJECT_ROOT}
 CONTAINER_BIND_DST=${PROJECT_ROOT}
 
-# NCCL test configuration
-NCCL_TESTS_CONTAINER_EXPERIMENT_ROOT="${EXPERIMENT_DIR}/nccl_tests/container"
-NCCL_TESTS_CONTAINER_TIME_LIMIT="00:10:00"
-NUM_RANKS=$((SLURM_NNODES * SLURM_NTASKS_PER_NODE))
+# ============================================================================
+# NCCL Inspector Configuration
+# ============================================================================
 
-# NCCL environment variables
-export UB_SKIPMC=1
+NCCL_INSPECTOR_OUTPUT_DIR="${EXPERIMENT_DIR}/nccl_logs"
+mkdir -p "${NCCL_INSPECTOR_OUTPUT_DIR}"
+
+# NCCL Inspector environment variables (passed into container)
+export SINGULARITYENV_NCCL_PROFILER_PLUGIN="/opt/nccl-inspector/ext-profiler/inspector/libnccl-profiler-inspector.so"
+export SINGULARITYENV_NCCL_INSPECTOR_ENABLE=1
+export SINGULARITYENV_NCCL_INSPECTOR_DUMP_THREAD_INTERVAL_MICROSECONDS=500
+export NCCL_INSPECTOR_PROM_DUMP=0  # 0 = JSON Mode (Streaming), 1 = Prometheus Mode (Snapshot)
+export SINGULARITYENV_NCCL_INSPECTOR_DUMP_DIR="${NCCL_INSPECTOR_OUTPUT_DIR}"
+# Uncomment for verbose event traces:
+# export SINGULARITYENV_NCCL_INSPECTOR_DUMP_VERBOSE=1
+
+# ============================================================================
+# Standard NCCL environment variables
+# ============================================================================
+
+# export UB_SKIPMC=1
 export TORCH_NCCL_ASYNC_ERROR_HANDLING=1
 export NCCL_ASYNC_ERROR_HANDLING=1
 export NCCL_DEBUG=INFO
@@ -89,6 +98,11 @@ echo "=========================================="
 echo "Starting NCCL Tests"
 echo "=========================================="
 
+# NCCL test configuration
+NCCL_TESTS_CONTAINER_EXPERIMENT_ROOT="${EXPERIMENT_DIR}/nccl_tests/container"
+NCCL_TESTS_CONTAINER_TIME_LIMIT="00:10:00"
+NUM_RANKS=$((SLURM_NNODES * SLURM_NTASKS_PER_NODE))
+
 TEST_NAME="all_reduce_perf"
 TEST_CMD="/opt/nccl-tests/build/${TEST_NAME}"
 TEST_ARGS="-b 8 -e 8G -f 2 -g 1 -d float"
@@ -105,9 +119,22 @@ srun --time=$NCCL_TESTS_CONTAINER_TIME_LIMIT \
      --mpi=pmix_v3 \
      --cpu-bind=cores \
      singularity exec --nv --bind "${CONTAINER_BIND_SRC}:${CONTAINER_BIND_DST}" \
-     "${NCCL_TESTS_CONTAINER_IMAGE}" ${TEST_CMD} ${TEST_ARGS}
+     "${CONTAINER_IMAGE}" ${TEST_CMD} ${TEST_ARGS}
 
 echo "✅ COMPLETED NCCL Container TEST ${TEST_NAME}"
+
+
+# ============================================================================
+# RESILIENCY FEATURES 
+# ============================================================================
+
+MONITOR_LOG_DIR="${EXPERIMENT_DIR}/monitor_logs"
+mkdir -p "${MONITOR_LOG_DIR}"
+
+# In-Process Restart environment variables
+export TORCH_CPP_LOG_LEVEL=error
+export TORCH_NCCL_RETHROW_CUDA_ERRORS=0
+export NCCL_NVLS_ENABLE=0
 
 # ============================================================================
 # PRETRAINING
@@ -126,14 +153,6 @@ GPUS_PER_NODE=$SLURM_NTASKS_PER_NODE
 NNODES=$SLURM_NNODES
 
 export MASTER_ADDR MASTER_PORT GPUS_PER_NODE NNODES
-
-# In-Process Restart environment variables
-export TORCH_CPP_LOG_LEVEL=error
-export TORCH_NCCL_RETHROW_CUDA_ERRORS=0
-export NCCL_NVLS_ENABLE=0
-
-MONITOR_LOG_DIR="${EXPERIMENT_DIR}/monitor_logs"
-mkdir -p "${MONITOR_LOG_DIR}"
 
 # We run 1 task per node (--ntasks-per-node=1) and let ft_launcher handle the GPUs on that node.
 # NOTE: We use --cpu-bind=none to allow the single container task to access all CPUs on the node.

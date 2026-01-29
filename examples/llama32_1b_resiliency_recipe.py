@@ -15,6 +15,15 @@ from megatron.bridge.training.config import (
 )
 
 def main() -> None:
+    # --- OPTIMIZATION: Monitor Only Rank 0 ---
+    # To prevent terabytes of logs on large clusters, we only enable
+    # the NCCL Inspector on Global Rank 0. Since collectives are synchronous,
+    # Rank 0's metrics are a good proxy for the whole job.
+    import os
+    rank = int(os.environ.get("RANK", "0"))
+    if rank != 0:
+        os.environ["NCCL_INSPECTOR_ENABLE"] = "0"
+
     # Configuration
     config = llama32_1b_pretrain_config(
         # precision_config="bf16_with_fp8_current_scaling_mixed"
