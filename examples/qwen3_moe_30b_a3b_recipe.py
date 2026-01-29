@@ -11,6 +11,7 @@ load_dotenv(find_dotenv())
 
 def main() -> None:
     # Configuration
+    # TODO: expert parallelism and other MoE training specific parameters?
     model_path = "Qwen/Qwen3-30B-A3B"
     tokenizer_path = model_path
     config = qwen3_32b_pretrain_config(hf_path=model_path)

@@ -11,6 +11,7 @@ load_dotenv(find_dotenv())
 
 def main() -> None:
     # Configuration
+    # TODO: Need to adapt config for GPT-OSS tokenizer, e.g. via src/utilities/checkpoint_init.py
     model_path = "Qwen/Qwen3-32B"
     tokenizer_path = "openai/gpt-oss-120b"
     config = qwen3_32b_pretrain_config(hf_path=model_path)
