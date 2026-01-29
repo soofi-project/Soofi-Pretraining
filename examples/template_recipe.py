@@ -4,8 +4,6 @@ from megatron.bridge.training.config import LoggerConfig
 from megatron.bridge.training.gpt_step import forward_step
 from megatron.bridge.training.pretrain import pretrain
 
-load_dotenv("/workspaces/distributed_training/.env")
-
 
 def main() -> None:
     # Configuration
@@ -28,7 +26,7 @@ def main() -> None:
     config.model.context_parallel_size = 1
 
     # Training Params
-    config.train.train_iters = 50  # Reduced for quickstart
+    # config.train.train_iters = 50  # Reduced for quickstart
     config.train.global_batch_size = 4
     config.train.micro_batch_size = 1
     # If no evaluation is desired
@@ -40,8 +38,10 @@ def main() -> None:
     config.scheduler.lr_decay_iters = 50
 
     # Checkpointing
-    config.checkpoint.save = "/workspaces/distributed_training/checkpoints/llama3.2-1b"
-    config.checkpoint.load = "/workspaces/distributed_training/checkpoints/llama3.2-1b"
+    config.checkpoint.save = "/checkpoints/llama3.2-1b"
+    config.checkpoint.load = "/checkpoints/llama3.2-1b"
+    config.checkpoint.save_interval = 10
+    
 
     # Datasets
     # Define datasets as a list of (path, weight) tuples.
@@ -50,11 +50,11 @@ def main() -> None:
     # - weight (float): Sampling weight for this dataset. Weights are normalized automatically.
     weighted_datasets = [
         (
-            "/workspaces/distributed_training/data/fineweb_10B/tokenized/train_text_document",
+            "/data/fineweb_10B/tokenized/train_text_document",
             1.0,
         ),
         (
-            "/workspaces/distributed_training/data/fineweb_10B/tokenized/train_text_document",
+            "/data/fineweb_10B/tokenized/train_text_document",
             1.0,
         ),
     ]
