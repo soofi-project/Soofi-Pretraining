@@ -99,3 +99,7 @@ python3 /opt/megatron-lm/tools/preprocess_data.py \
     --workers 8 \
     --append-eod
 ```
+
+## Slurm
+
+Usually, you run the preprocessing pipeline on an HPC cluster using SLURM. An example job script for TU Dresden’s Barnard cluster is available in `scripts/example_preprocessing_with_slurm`.
