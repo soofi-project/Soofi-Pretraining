@@ -33,6 +33,7 @@ while IFS= read -r filepath || [[ -n "$filepath" ]]; do
     mkdir -p "$(dirname "$out_path")"
 
     # Shuffle efficiently per file
+    echo "Shuffling file: $input_path -> $out_path"
     shuf "$input_path" > "$out_path"
 done < "$FILE_LIST"
 
