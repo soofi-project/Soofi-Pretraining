@@ -44,7 +44,7 @@ for i in 0 1 2; do
     echo "FAIL: missing chunk_$i.jsonl"
     exit 1
   fi
- done
+done
 
 expected=$(cat "$BASE_DIR/alpha/a.jsonl" "$BASE_DIR/beta/sub/b.jsonl" "$BASE_DIR/beta/sub/c.jsonl" | sort)
 actual=$(cat "$OUT_DIR"/chunk_*.jsonl | sort)
