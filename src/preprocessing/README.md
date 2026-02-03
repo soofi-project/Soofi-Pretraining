@@ -33,7 +33,7 @@ The final folder structure will look like this:
 ```
 
 ## 1. Generate the global file list
-In the fist step, we create a absolute file path list of all JSONL files in the raw data folder and its subfolders. The resulting file list looks like
+In the first step, we create a absolute file path list of all JSONL files in the raw data folder and its subfolders. The resulting file list looks like
 
 ```
 /path/to/soofi_data/stack_v1.2/stack_dedup_v1.2_01419_xx.jsonl
