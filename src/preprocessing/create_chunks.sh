@@ -5,19 +5,19 @@ set -euo pipefail
 # each source file's lines evenly across chunk outputs, then shuffles each
 # chunk for mixing. Supports absolute or base-dir-relative paths in the list.
 #
-# Usage: ./create_chunks.sh <file_list.txt> <base_dir> <output_dir> <num_chunks>
+# Usage: ./create_chunks.sh <file_list.txt> <root_dir> <output_dir> <num_chunks>
 #   - file_list.txt: list of JSONL paths (one per line)
-#   - base_dir: base directory for relative paths
+#   - root_dir: base directory for relative paths
 #   - output_dir: destination directory for chunk_*.jsonl
 #   - num_chunks: number of chunk files to create
 
 if [[ $# -ne 4 ]]; then
-  echo "Usage: $0 <file_list.txt> <base_dir> <output_dir> <num_chunks>"
+  echo "Usage: $0 <file_list.txt> <root_dir> <output_dir> <num_chunks>"
   exit 1
 fi
 
 FILE_LIST="$1"
-BASE_DIR="$2"
+ROOT_DIR="$2"
 OUT_DIR="$3"
 NUM_CHUNKS="$4"
 
@@ -37,7 +37,7 @@ while IFS= read -r relpath; do
   if [[ "$relpath" = /* ]]; then
     file_path="$relpath"
   else
-    file_path="$BASE_DIR/$relpath"
+    file_path="$ROOT_DIR/$relpath"
   fi
 
   # Ensure file exists
