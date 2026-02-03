@@ -8,7 +8,7 @@
 #   absolute or relative to <root_dir>.
 # - Output files are written under <output_dir>, preserving relative paths.
 # - If [line_index] is provided, only that 1-based line is processed. This is
-#   useful for Slurm job arrays (one file per task).
+#   useful for Slurm job arrays (one file per task) and allows for parallel processing.
 set -euo pipefail
 
 if [[ $# -lt 3 ]]; then
