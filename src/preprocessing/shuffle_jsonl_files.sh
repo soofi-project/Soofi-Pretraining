@@ -20,7 +20,10 @@ mkdir -p "$OUTPUT_DIR"
 # Process each filepath line-by-line
 while IFS= read -r filepath || [[ -n "$filepath" ]]; do
     # Skip empty lines
-    [[ -z "$filepath" ]] && continue
+    if [[ -z "$filepath" ]]; then
+        echo "Warning: Skipping empty line in file list" >&2
+        continue
+    fi
 
     input_path="$ROOT_DIR/$filepath"
 
