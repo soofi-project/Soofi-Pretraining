@@ -8,7 +8,7 @@ The process involves the following steps:
 3. Determine the number of chunks and take sequential chunk of size (|file| // num_chunks) documents from each shuffled file.
 4. Tokenize the chunked data files and store them as separate pbin files
 
-Shuffling the indivicual file is done completely in memory and is therefore very fast.
+Shuffling the individual file is done completely in memory and is therefore very fast.
 
 The final folder structure will look like this:
 
