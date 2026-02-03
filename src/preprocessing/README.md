@@ -1,6 +1,6 @@
 # Preprocessing pipeline (SLURM Cluster)
 
-Having the `raw_data` folder wihtin `/path/to/soofi_data`, we want to create shuffled and tokenized chunks of the data.
+Having the `raw_data` folder within `/path/to/soofi_data`, we want to create shuffled and tokenized chunks of the data.
 The process involves the following steps:
 
 1. Get a list of all files present in the raw data dumps (or a subset of it)
