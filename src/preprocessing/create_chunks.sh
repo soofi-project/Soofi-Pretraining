@@ -30,7 +30,7 @@ done
 
 # Read each file and distribute lines into chunks
 while IFS= read -r relpath; do
-  # skip empty lines
+  # skip empty lines in the file list 
   [[ -z "$relpath" ]] && continue
 
   # check for absolute vs relative path
