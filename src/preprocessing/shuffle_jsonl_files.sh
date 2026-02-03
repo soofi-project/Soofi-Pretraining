@@ -1,4 +1,14 @@
 #!/bin/bash
+# Shuffle JSONL files listed in a file list.
+#
+# Usage:
+#   shuffle_jsonl_files.sh <file_list.txt> <root_dir> <output_dir> [line_index]
+#
+# - Each non-empty line in file_list.txt is treated as a file path. Paths may be
+#   absolute or relative to <root_dir>.
+# - Output files are written under <output_dir>, preserving relative paths.
+# - If [line_index] is provided, only that 1-based line is processed. This is
+#   useful for Slurm job arrays (one file per task).
 set -euo pipefail
 
 if [[ $# -lt 3 ]]; then
