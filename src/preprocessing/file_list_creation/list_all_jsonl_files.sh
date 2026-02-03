@@ -2,7 +2,7 @@
 
 # A script to find all .jsonl files in a given directory and save their relative paths to an output file
 
-# Usage: ./list_all_jsonl_files.sh <root_path> <data_directory> <output_file>
+# Usage: sh list_all_jsonl_files.sh <root_path> <output_file>
 
 # Example: 
 
@@ -20,9 +20,7 @@
 # [...]
 #
 # to achieve this we would have to call the script as follows:
-# cd /path/to/root
-# ./list_all_jsonl_files.sh /path/to/root/raw_data /path/to/root/raw_data/nemotron-cc file_list_raw_data_nemtron_cc.txt
-# ./list_all_jsonl_files.sh /path/to/root/raw_data /path/to/root/raw_data file_list_raw_data_all.txt
+# sh list_all_jsonl_files.sh /path/to/root/raw_data file_list_raw_data.txt
 
 
 # Ensure both arguments are provided
