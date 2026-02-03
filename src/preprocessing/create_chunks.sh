@@ -1,6 +1,16 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Splits JSONL files listed in a file list into N chunk files by distributing
+# each source file's lines evenly across chunk outputs, then shuffles each
+# chunk for mixing. Supports absolute or base-dir-relative paths in the list.
+#
+# Usage: ./create_chunks.sh <file_list.txt> <base_dir> <output_dir> <num_chunks>
+#   - file_list.txt: list of JSONL paths (one per line)
+#   - base_dir: base directory for relative paths
+#   - output_dir: destination directory for chunk_*.jsonl
+#   - num_chunks: number of chunk files to create
+
 if [[ $# -ne 4 ]]; then
   echo "Usage: $0 <file_list.txt> <base_dir> <output_dir> <num_chunks>"
   exit 1
