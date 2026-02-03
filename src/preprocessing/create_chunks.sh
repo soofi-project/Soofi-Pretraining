@@ -45,7 +45,10 @@ while IFS= read -r relpath; do
 
   # Count total lines and skip if zero
   total_lines=$(wc -l < "$file_path")
-  (( total_lines == 0 )) && continue
+  if (( total_lines == 0 )); then
+    echo "Warning: Skipping empty file: $file_path" >&2
+    continue
+  fi
 
   # Determine lines per chunk
   base=$(( total_lines / NUM_CHUNKS ))
