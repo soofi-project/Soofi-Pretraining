@@ -75,7 +75,7 @@ sh shuffle_jsonl_files.sh file_list.txt /path/to/soofi_data /path/to/shuffled_so
 
 ## 3. Create chunks
 
-We read a sequential chunk of size (|file| // num_chunks) documents from each shuffled file and shuffle each chunk before writing it to disc.
+We read a sequential chunk of size (|file| // num_chunks) documents from each shuffled file and shuffle each chunk before writing it to disk.
 
 ```bash
 NUM_CHUNKS=4
