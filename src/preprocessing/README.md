@@ -56,7 +56,7 @@ or on the entire `raw_data` folder
 
 
 
-After generating the file list, we can filter the  file paths in accordance with a set of regex functions. For istance, we might not want to consider certain languages from sub datasets (e.g., English data from HPLT). The resulting cleaned file list is a a subset of the original file list and is stored separately.
+After generating the file list, we can filter the file paths in accordance with a set of regex functions. For istance, we might not want to consider certain languages from sub datasets (e.g., English data from HPLT). The resulting cleaned file list is a a subset of the original file list and is stored separately.
 
 ```bash
 cd src/preprocessing/file_list_creation
