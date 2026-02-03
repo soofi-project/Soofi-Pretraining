@@ -33,7 +33,7 @@ fi
 ROOT_DIR="$1"
 OUTPUT_FILE="$2"
 
-mkdir -p $(dirname "$OUTPUT_FILE")
+mkdir -p "$(dirname "$OUTPUT_FILE")"
 
 # Navigate to the target directory
 if cd "$ROOT_DIR"; then
