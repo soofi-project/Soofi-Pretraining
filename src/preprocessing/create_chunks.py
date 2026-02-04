@@ -33,11 +33,11 @@ from concurrent.futures import ThreadPoolExecutor  # <-- add
 
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser()
-    p.add_argument("file_list", help="Text file with JSONL paths (one per line)")
-    p.add_argument("root_dir", help="Base directory for relative paths")
-    p.add_argument("output_dir", help="Directory for chunk_*.jsonl outputs")
-    p.add_argument("num_chunks", type=int, help="Number of chunks")
-    p.add_argument("workers", type=int, help="Number of workers")
+    p.add_argument("--file_list", help="Text file with JSONL paths (one per line)")
+    p.add_argument("--root_dir", help="Base directory for relative paths")
+    p.add_argument("--output_dir", help="Directory for chunk_*.jsonl outputs")
+    p.add_argument("--num_chunks", type=int, help="Number of chunks")
+    p.add_argument("--workers", type=int, help="Number of workers")
     p.add_argument(
         "--tmp-dir",
         default=None,
