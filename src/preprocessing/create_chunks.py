@@ -28,6 +28,7 @@ import uuid
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 from typing import List
+from concurrent.futures import ThreadPoolExecutor  # <-- add
 
 
 def parse_args() -> argparse.Namespace:
@@ -41,6 +42,12 @@ def parse_args() -> argparse.Namespace:
         "--tmp-dir",
         default=None,
         help="Directory for temporary chunk parts (default: system temp, often /tmp).",
+    )
+    p.add_argument(
+        "--concat-workers",
+        type=int,
+        default=None,  # override; if unset, fall back to --workers
+        help="Parallel workers for concatenation (per chunk). Defaults to --workers when omitted.",
     )
     return p.parse_args()
 
@@ -154,7 +161,18 @@ def process_file(relpath: str, root_dir: str, num_chunks: int, tmp_dir: str) -> 
             dst.close()
 
 
-def concat_parts(tmp_dir: Path, out_dir: Path, num_chunks: int) -> None:
+def _concat_one_chunk(i: int, parts: list[Path], out_dir: Path, copy_buf: int) -> None:
+    out_path = out_dir / f"chunk_{i}.jsonl"
+    parts = list(parts)
+    parts.sort()
+
+    with out_path.open("wb") as dst:
+        for part in parts:
+            with part.open("rb") as src:
+                shutil.copyfileobj(src, dst, length=copy_buf)
+
+
+def concat_parts(tmp_dir: Path, out_dir: Path, num_chunks: int, workers: int = 1) -> None:
     """Combine per-file temporary parts into final per-chunk JSONL outputs.
 
     tmp_dir contains many files like: <inputname>.<uuid>_chunk_<i>.jsonl
@@ -167,7 +185,6 @@ def concat_parts(tmp_dir: Path, out_dir: Path, num_chunks: int) -> None:
     for p in tmp_dir.glob("*_chunk_*.jsonl"):
         name = p.name
         try:
-            # filename like: <prefix>_chunk_<i>.jsonl
             suffix = name.rsplit("_chunk_", 1)[1]
             idx_str = suffix.removesuffix(".jsonl")
             i = int(idx_str)
@@ -176,20 +193,24 @@ def concat_parts(tmp_dir: Path, out_dir: Path, num_chunks: int) -> None:
         except Exception:
             continue
 
-    # Copy in larger blocks to reduce Python overhead.
     copy_buf = 1024 * 1024  # 1 MiB
 
-    for i in range(num_chunks):
-        out_path = out_dir / f"chunk_{i}.jsonl"
-        parts = parts_by_chunk[i]
-        # Optional: stable ordering of part files on disk.
-        # NOTE: This does *not* guarantee global ordering relative to the original dataset.
-        parts.sort()
+    # Parallelize per output chunk (independent writes).
+    workers = max(1, int(workers))
+    if workers == 1:
+        for i in range(num_chunks):
+            _concat_one_chunk(i, parts_by_chunk[i], out_dir, copy_buf)
+        return
 
-        with out_path.open("wb") as dst:
-            for part in parts:
-                with part.open("rb") as src:
-                    shutil.copyfileobj(src, dst, length=copy_buf)
+    # Threads are typically best here (I/O bound).
+    print(f"Using {min(workers, num_chunks)} threads for concatenation...")
+    with ThreadPoolExecutor(max_workers=min(workers, num_chunks)) as ex:
+        futures = [
+            ex.submit(_concat_one_chunk, i, parts_by_chunk[i], out_dir, copy_buf)
+            for i in range(num_chunks)
+        ]
+        for f in as_completed(futures):
+            f.result()
 
 
 def write_chunk_list(out_dir: Path, num_chunks: int, filename: str = "chunk_files.txt") -> Path:
@@ -209,6 +230,7 @@ def main() -> None:
     out_dir = Path(args.output_dir)
     num_chunks = args.num_chunks
     workers = args.workers
+    concat_workers = workers if args.concat_workers is None else args.concat_workers
 
     if not file_list.is_file():
         raise SystemExit(f"File list '{file_list}' not found")
@@ -237,13 +259,11 @@ def main() -> None:
                 ex.submit(process_file, rel, str(root_dir), num_chunks, tmp_dir)
                 for rel in items
             ]
-            # Propagate exceptions from workers.
             for f in as_completed(futures):
                 f.result()
 
-        # Single-threaded concat is typically fine; it is sequential disk IO.
         print("Concatenating chunk parts...")
-        concat_parts(Path(tmp_dir), out_dir, num_chunks)
+        concat_parts(Path(tmp_dir), out_dir, num_chunks, workers=concat_workers)
 
     print(f"Done. Output in: {out_dir}")
 
