@@ -21,14 +21,45 @@ Notes
 from __future__ import annotations
 
 import argparse
-import subprocess
+import atexit
+import os
 import shutil
+import subprocess
 import tempfile
-import uuid
-from concurrent.futures import ProcessPoolExecutor, as_completed
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, as_completed
 from pathlib import Path
-from typing import List
-from concurrent.futures import ThreadPoolExecutor  # <-- add
+from typing import IO, List, Optional
+
+# Per-process (worker) chunk outputs to avoid creating num_files*num_chunks temp files.
+_WORKER_HANDLES: Optional[list[IO[str]]] = None
+_WORKER_DIR: Optional[Path] = None
+
+
+def _close_worker_handles() -> None:
+    global _WORKER_HANDLES
+    if not _WORKER_HANDLES:
+        return
+    for h in _WORKER_HANDLES:
+        try:
+            h.close()
+        except Exception:
+            pass
+    _WORKER_HANDLES = None
+
+
+def _init_worker(tmp_dir: str, num_chunks: int) -> None:
+    """Initializer for ProcessPoolExecutor worker processes."""
+    global _WORKER_HANDLES, _WORKER_DIR
+    pid = os.getpid()
+    _WORKER_DIR = Path(tmp_dir) / f"worker_{pid}"
+    _WORKER_DIR.mkdir(parents=True, exist_ok=True)
+
+    # Open once per worker; append across many input files processed by this worker.
+    _WORKER_HANDLES = [
+        (_WORKER_DIR / f"chunk_{i}.jsonl").open("a", encoding="utf-8", buffering=1024 * 1024)
+        for i in range(num_chunks)
+    ]
+    atexit.register(_close_worker_handles)
 
 
 def parse_args() -> argparse.Namespace:
@@ -75,6 +106,7 @@ def count_lines(path: Path) -> int:
         out = subprocess.check_output(["wc", "-l", str(path)], text=True)
         return int(out.strip().split()[0])
     except Exception:
+        print(f"Warning: Falling back to Python line count for: {path}")
         with path.open("r", encoding="utf-8") as f:
             return sum(1 for _ in f)
 
@@ -90,11 +122,7 @@ def compute_chunk_sizes(total: int, n: int) -> List[int]:
 
 
 def process_file(relpath: str, root_dir: str, num_chunks: int, tmp_dir: str) -> None:
-    """Split one input JSONL into per-chunk temporary part files.
-
-    Each worker writes into its own unique filenames (via uuid) so there are no write races.
-    Later, concat_parts() combines these per-file parts into the final chunk_{i}.jsonl outputs.
-    """
+    """Split one input JSONL and append to this worker's per-chunk temp files."""
     if not relpath:
         return
     file_path = Path(root_dir) / relpath
@@ -110,9 +138,10 @@ def process_file(relpath: str, root_dir: str, num_chunks: int, tmp_dir: str) -> 
 
     sizes = compute_chunk_sizes(total_lines, num_chunks)
 
-    # Unique prefix so different workers / input files never collide on tmp output names.
-    prefix = f"{file_path.name}.{uuid.uuid4().hex}"
-    tmp_paths = [Path(tmp_dir) / f"{prefix}_chunk_{i}.jsonl" for i in range(num_chunks)]
+    # Use per-worker open handles.
+    global _WORKER_HANDLES
+    if not _WORKER_HANDLES:
+        raise RuntimeError("Worker outputs not initialized; expected ProcessPoolExecutor initializer")
 
     # Pass 2: stream the file and write line ranges into chunk part files.
     # We open only the currently-active chunk output file to reduce:
@@ -128,37 +157,29 @@ def process_file(relpath: str, root_dir: str, num_chunks: int, tmp_dir: str) -> 
 
     # Skip leading zero-sized chunks (can happen if total_lines < num_chunks).
     current = advance_to_next_nonempty_chunk(current)
-    dst = None
-    try:
-        if current < num_chunks:
-            # Use a larger buffer to reduce syscall overhead on big writes.
-            dst = tmp_paths[current].open("w", encoding="utf-8", buffering=1024 * 1024)
-            remaining = sizes[current]
+    if current >= num_chunks:
+        return
 
-        # Read side is also buffered for throughput.
-        with file_path.open("r", encoding="utf-8", buffering=1024 * 1024) as src:
-            for line in src:
-                # When we've written enough lines for the current chunk, advance to the next chunk.
-                while remaining == 0 and current + 1 < num_chunks:
-                    if dst is not None:
-                        dst.close()
-                        dst = None
-                    current += 1
-                    current = advance_to_next_nonempty_chunk(current)
-                    if current >= num_chunks:
-                        break
-                    dst = tmp_paths[current].open("w", encoding="utf-8", buffering=1024 * 1024)
-                    remaining = sizes[current]
+    dst = _WORKER_HANDLES[current]
 
-                # If we've exhausted all non-empty chunks, we're done early.
-                if remaining == 0 or dst is None:
+    # Read side is also buffered for throughput.
+    with file_path.open("r", encoding="utf-8", buffering=1024 * 1024) as src:
+        for line in src:
+            # When we've written enough lines for the current chunk, advance to the next chunk.
+            while remaining == 0 and current + 1 < num_chunks:
+                current += 1
+                current = advance_to_next_nonempty_chunk(current)
+                if current >= num_chunks:
                     break
+                dst = _WORKER_HANDLES[current]
+                remaining = sizes[current]
 
-                dst.write(line)
-                remaining -= 1
-    finally:
-        if dst is not None:
-            dst.close()
+            # If we've exhausted all non-empty chunks, we're done early.
+            if remaining == 0:
+                break
+
+            dst.write(line)
+            remaining -= 1
 
 
 def _concat_one_chunk(i: int, parts: list[Path], out_dir: Path, copy_buf: int) -> None:
@@ -180,29 +201,29 @@ def concat_parts(tmp_dir: Path, out_dir: Path, num_chunks: int, workers: int = 1
     """
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    # Build a list of part files for each chunk index.
+    # Collect worker directories and build a list of part files for each chunk index.
+    worker_dirs = sorted(
+        [p for p in tmp_dir.iterdir() if p.is_dir() and p.name.startswith("worker_")]
+    )
+
     parts_by_chunk: list[list[Path]] = [[] for _ in range(num_chunks)]
-    for p in tmp_dir.glob("*_chunk_*.jsonl"):
-        name = p.name
-        try:
-            suffix = name.rsplit("_chunk_", 1)[1]
-            idx_str = suffix.removesuffix(".jsonl")
-            i = int(idx_str)
-            if 0 <= i < num_chunks:
+    for wd in worker_dirs:
+        for i in range(num_chunks):
+            p = wd / f"chunk_{i}.jsonl"
+            if p.exists():
                 parts_by_chunk[i].append(p)
-        except Exception:
-            continue
 
     copy_buf = 1024 * 1024  # 1 MiB
 
-    # Parallelize per output chunk (independent writes).
     workers = max(1, int(workers))
+    
+    # Single-threaded concatenation.
     if workers == 1:
         for i in range(num_chunks):
             _concat_one_chunk(i, parts_by_chunk[i], out_dir, copy_buf)
         return
 
-    # Threads are typically best here (I/O bound).
+    # Parallelize per output chunk (independent writes).
     print(f"Using {min(workers, num_chunks)} threads for concatenation...")
     with ThreadPoolExecutor(max_workers=min(workers, num_chunks)) as ex:
         futures = [
@@ -246,15 +267,15 @@ def main() -> None:
         print("Warning: file list is empty")
         return
 
-    tmp_base = args.tmp_dir
-    if tmp_base is not None:
-        # Allow user to place tmp parts on a faster disk / local scratch.
-        Path(tmp_base).mkdir(parents=True, exist_ok=True)
-
     # TemporaryDirectory ensures we clean up all per-file parts even if something fails.
-    with tempfile.TemporaryDirectory(dir=tmp_base) as tmp_dir:
+    with tempfile.TemporaryDirectory(dir=args.tmp_dir) as tmp_dir:
         print(f"Processing {len(items)} files into {num_chunks} chunks using {workers} workers...")
-        with ProcessPoolExecutor(max_workers=workers) as ex:
+
+        with ProcessPoolExecutor(
+            max_workers=workers,
+            initializer=_init_worker,
+            initargs=(tmp_dir, num_chunks),
+        ) as ex:
             futures = [
                 ex.submit(process_file, rel, str(root_dir), num_chunks, tmp_dir)
                 for rel in items
