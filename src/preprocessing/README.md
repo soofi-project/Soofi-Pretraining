@@ -79,19 +79,36 @@ We read a sequential chunk of size (|file| // num_chunks) documents from each sh
 
 ```bash
 NUM_CHUNKS=4
+WORKERS=4
+CONCAT_WORKERS=2
 cd src/preprocessing
-sh create_chunks.sh file_list.txt /path/to/shuffled_soofi_data /path/to/chunked_soofi_data $NUM_CHUNKS
+python3 create_chunks.py \
+    --file_list /data/soofi_test_preprocessing/file_list.txt \
+    --root_dir /path/to/shuffled_soofi_data  \
+    --output_dir /path/to/chunked_soofi_data  \
+    --num_chunks $NUM_CHUNKS \
+    --workers $WORKERS \
+    --concat-workers $CONCAT_WORKERS \
+    --tmp-dir /path/to/tmp/dir
 ```
 
+## 4. Shuffle chunk files
 
-## 4. Tokenize the chunk data files and store them as separate pbin files
+To shuffle the individual chunk files, we run the following command:
+
+```bash
+cd src/preprocessing
+sh shuffle_jsonl_files.sh file_list.txt /path/to/chunked_soofi_data /path/to/shuffled_chunked_soofi_data  
+```
+
+## 5. Tokenize the chunk data files and store them as separate pbin files
 
 Use `/opt/megatron-lm/tools/preprocess_data.py` to tokenize each chunk file separately:
 
 ```bash
 CHUNK=1
-python3 /opt/megatron-lm/tools/preprocess_data.py \
-    --input /path/to/chunked_soofi_data/chunk_${CHUNK}.jsonl \
+/opt/venv/bin/python3 /opt/megatron-lm/tools/preprocess_data.py \
+    --input /path/to/shuffled_chunked_soofi_data/chunk_${CHUNK}.jsonl \
     --output-prefix /path/to/tokenized_soofi_data/train_text_document_${CHUNK} \
     --tokenizer-type HuggingFaceTokenizer \
     --tokenizer-model meta-llama/Llama-3.1-8B \
@@ -102,4 +119,4 @@ python3 /opt/megatron-lm/tools/preprocess_data.py \
 
 ## Slurm
 
-Usually, you run the preprocessing pipeline on an HPC cluster using SLURM. An example job script for TU Dresden’s Barnard cluster is available in `scripts/example_preprocessing_with_slurm`.
+Usually, you run the preprocessing pipeline on an HPC cluster using SLURM. Example job scripts for TU Dresden’s Barnard cluster are available in `scripts/slurm/preprocessing`.
