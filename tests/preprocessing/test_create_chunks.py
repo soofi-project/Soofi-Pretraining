@@ -1,7 +1,20 @@
+"""Tests for the JSONL chunking pipeline.
+
+These tests focus on deterministic, small inputs and validate the most
+error-prone pieces of the implementation:
+
+- chunk size computation
+- line counting behavior (fast path via `wc -l`, fallback via Python)
+- per-worker temp outputs (reduces temp-file count, important on network FS)
+- final concatenation logic
+
+The implementation uses module-level globals for worker state; the tests
+explicitly reset those globals between test cases to avoid cross-test leakage.
+"""
+
 import subprocess
 from pathlib import Path
 
-import pytest
 
 # Adjust import if your package layout differs.
 # This assumes tests are run with repo root on PYTHONPATH (common with pytest).
@@ -9,6 +22,7 @@ from src.preprocessing import create_chunks
 
 
 def _write_lines(path: Path, n: int) -> list[str]:
+    """Create a small text file with `n` predictable lines and return those lines."""
     lines = [f"L{i}\n" for i in range(n)]
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("".join(lines), encoding="utf-8")
@@ -16,29 +30,34 @@ def _write_lines(path: Path, n: int) -> list[str]:
 
 
 def setup_function() -> None:
-    # Ensure no cross-test leakage from worker globals.
+    """Reset create_chunks worker globals before each test."""
+    # `create_chunks` keeps per-worker file handles in module globals.
+    # Always reset them to prevent unrelated tests affecting one another.
     create_chunks._close_worker_handles()
     create_chunks._WORKER_DIR = None
 
 
 def teardown_function() -> None:
+    """Reset create_chunks worker globals after each test."""
     create_chunks._close_worker_handles()
     create_chunks._WORKER_DIR = None
 
 
 def test_compute_chunk_sizes_examples() -> None:
+    """Chunk size distribution is stable and sums to the input total."""
     assert create_chunks.compute_chunk_sizes(10, 3) == [4, 3, 3]
     assert create_chunks.compute_chunk_sizes(2, 5) == [1, 1, 0, 0, 0]
     assert sum(create_chunks.compute_chunk_sizes(123, 7)) == 123
 
 
 def test_count_lines_uses_wc_when_available(monkeypatch, tmp_path: Path) -> None:
+    """If `wc -l` is available, we use it for speed."""
     p = tmp_path / "a.txt"
     _write_lines(p, 3)
 
     def fake_check_output(cmd, text=True):
         assert cmd[:2] == ["wc", "-l"]
-        # mimic wc output: "<count> <filename>"
+        # Mimic typical `wc -l` output: "<count> <filename>".
         return f"3 {cmd[2]}\n"
 
     monkeypatch.setattr(subprocess, "check_output", fake_check_output)
@@ -46,6 +65,7 @@ def test_count_lines_uses_wc_when_available(monkeypatch, tmp_path: Path) -> None
 
 
 def test_count_lines_falls_back_to_python(monkeypatch, tmp_path: Path) -> None:
+    """If `wc -l` fails, we fall back to counting via Python iteration."""
     p = tmp_path / "a.txt"
     _write_lines(p, 5)
 
@@ -57,6 +77,7 @@ def test_count_lines_falls_back_to_python(monkeypatch, tmp_path: Path) -> None:
 
 
 def test_process_file_writes_per_worker_chunk_files(tmp_path: Path) -> None:
+    """`process_file` appends into the per-worker, per-chunk temp outputs."""
     root_dir = tmp_path / "root"
     tmp_dir = tmp_path / "tmp"
     in_file = root_dir / "input.jsonl"
@@ -87,6 +108,7 @@ def test_process_file_writes_per_worker_chunk_files(tmp_path: Path) -> None:
 
 
 def test_concat_parts_concatenates_worker_dirs(tmp_path: Path) -> None:
+    """`concat_parts` merges worker chunk files into final per-chunk outputs."""
     tmp_dir = tmp_path / "tmp"
     out_dir = tmp_path / "out"
     num_chunks = 2
@@ -96,7 +118,7 @@ def test_concat_parts_concatenates_worker_dirs(tmp_path: Path) -> None:
     w1.mkdir(parents=True)
     w2.mkdir(parents=True)
 
-    # chunk_0 is present in both workers, chunk_1 only in worker_200
+    # chunk_0 is present in both workers; chunk_1 only in worker_200.
     (w1 / "chunk_0.jsonl").write_text("a\nb\n", encoding="utf-8")
     (w2 / "chunk_0.jsonl").write_text("c\n", encoding="utf-8")
     (w2 / "chunk_1.jsonl").write_text("x\ny\n", encoding="utf-8")
@@ -108,6 +130,7 @@ def test_concat_parts_concatenates_worker_dirs(tmp_path: Path) -> None:
 
 
 def test_write_chunk_list(tmp_path: Path) -> None:
+    """`write_chunk_list` produces a stable list of expected output filenames."""
     out_dir = tmp_path / "out"
     p = create_chunks.write_chunk_list(out_dir, num_chunks=3)
     assert p.is_file()
