@@ -21,8 +21,6 @@ Notes
 from __future__ import annotations
 
 import argparse
-import glob
-import os
 import subprocess
 import shutil
 import tempfile
@@ -50,7 +48,7 @@ def parse_args() -> argparse.Namespace:
 def read_file_list(path: Path) -> List[str]:
     """Read non-empty lines from a file list.
 
-    Keeps the raw paths as strings; resolution to absolute paths happens later via resolve_path().
+    Keeps the raw paths as strings.
     """
     items: List[str] = []
     with path.open("r", encoding="utf-8") as f:
@@ -59,11 +57,6 @@ def read_file_list(path: Path) -> List[str]:
             if rel:
                 items.append(rel)
     return items
-
-
-def resolve_path(root_dir: Path, relpath: str) -> Path:
-    """Resolve either an absolute path or a path relative to root_dir."""
-    return Path(relpath) if relpath.startswith("/") else root_dir / relpath
 
 
 def count_lines(path: Path) -> int:
@@ -97,7 +90,7 @@ def process_file(relpath: str, root_dir: str, num_chunks: int, tmp_dir: str) -> 
     """
     if not relpath:
         return
-    file_path = resolve_path(Path(root_dir), relpath)
+    file_path = Path(root_dir) / relpath
     if not file_path.is_file():
         print(f"Missing file: {file_path}")
         return
@@ -199,22 +192,14 @@ def concat_parts(tmp_dir: Path, out_dir: Path, num_chunks: int) -> None:
                     shutil.copyfileobj(src, dst, length=copy_buf)
 
 
-def shuffle_chunk(path: Path) -> None:
-    """Shuffle lines in-place using the external `shuf` utility.
-
-    This is disabled by default in main() because it's expensive for large files.
-    """
-    if shutil.which("shuf") is None:
-        raise SystemExit("shuf command not found; please install coreutils")
-    tmp_fd, tmp_path = tempfile.mkstemp()
-    os.close(tmp_fd)
-    try:
-        # Write to a temp file and then atomically replace the destination.
-        subprocess.run(["shuf", str(path)], check=True, stdout=open(tmp_path, "w", encoding="utf-8"))
-        os.replace(tmp_path, path)
-    finally:
-        if os.path.exists(tmp_path):
-            os.remove(tmp_path)
+def write_chunk_list(out_dir: Path, num_chunks: int, filename: str = "chunk_files.txt") -> Path:
+    """Write a file listing all chunk paths (relative to output_dir)."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    list_path = out_dir / filename
+    with list_path.open("w", encoding="utf-8") as f:
+        for i in range(num_chunks):
+            f.write(f"chunk_{i}.jsonl\n")
+    return list_path
 
 
 def main() -> None:
@@ -229,6 +214,10 @@ def main() -> None:
         raise SystemExit(f"File list '{file_list}' not found")
     if num_chunks <= 0:
         raise SystemExit("num_chunks must be > 0")
+
+    # Create the chunk file list up front so downstream steps can rely on it.
+    list_path = write_chunk_list(out_dir, num_chunks)
+    print(f"Wrote chunk list: {list_path}")
 
     items = read_file_list(file_list)
     if not items:
@@ -255,15 +244,6 @@ def main() -> None:
         # Single-threaded concat is typically fine; it is sequential disk IO.
         print("Concatenating chunk parts...")
         concat_parts(Path(tmp_dir), out_dir, num_chunks)
-
-        # print("Shuffling chunks...")
-        # with ProcessPoolExecutor(max_workers=workers) as ex:
-        #     futures = [
-        #         ex.submit(shuffle_chunk, out_dir / f"chunk_{i}.jsonl")
-        #         for i in range(num_chunks)
-        #     ]
-        #     for f in as_completed(futures):
-        #         f.result()
 
     print(f"Done. Output in: {out_dir}")
 
