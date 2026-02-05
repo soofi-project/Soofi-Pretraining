@@ -1,10 +1,10 @@
 #!/bin/bash
 #SBATCH --nodes=1
 #SBATCH --tasks-per-node=1
-#SBATCH --cpus-per-task=4
-#SBATCH --time=02:00:00
+#SBATCH --cpus-per-task=8
+#SBATCH --time=16:00:00
 #SBATCH --mem=10G
-#SBATCH --array=1-20
+#SBATCH --array=0-19
 
 # Paths (set these to real host locations before submitting):
 SINGULARITY_IMAGE=/home/riru140e/rrutmann/container/nemo_25_09_nccl_2_29_2-1.sif	# Singularity image file.
@@ -55,7 +55,7 @@ srun singularity exec \
         --tokenizer-type HuggingFaceTokenizer \
         --tokenizer-model meta-llama/Llama-3.1-8B \
         --log-interval 100 \
-        --workers 4 \
+        --workers 8 \
         --append-eod
   "
 
