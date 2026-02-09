@@ -6,7 +6,7 @@
 #SBATCH --mem=150G
 #SBATCH --output=/home/riru140e/rrutmann/logs/soofi_preprocessing/shuffling_%j.out
 #SBATCH --error=/home/riru140e/rrutmann/logs/soofi_preprocessing/shuffling_%j.err
-#SBATCH --array=1-30 # array range should match the number of files to shuffle
+#SBATCH --array=0-30 # array range should match the number of files to shuffle
 
 # Paths (set these to real host locations before submitting):
 SINGULARITY_IMAGE=/home/riru140e/rrutmann/container/nemo_25_09_nccl_2_29_2-1.sif	# Singularity image file.
