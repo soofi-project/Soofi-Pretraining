@@ -3,6 +3,8 @@
 #SBATCH --tasks-per-node=1
 #SBATCH --cpus-per-task=16
 #SBATCH --time=06:00:00
+#SBATCH --output=/home/riru140e/rrutmann/logs/soofi_preprocessing/chunking_%j.out
+#SBATCH --error=/home/riru140e/rrutmann/logs/soofi_preprocessing/chunking_%j.err
 #SBATCH --mem=50G
 
 # Paths (set these to real host locations before submitting):

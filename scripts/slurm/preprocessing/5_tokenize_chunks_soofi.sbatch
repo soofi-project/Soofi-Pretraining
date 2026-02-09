@@ -4,6 +4,8 @@
 #SBATCH --cpus-per-task=8
 #SBATCH --time=16:00:00
 #SBATCH --mem=10G
+#SBATCH --output=/home/riru140e/rrutmann/logs/soofi_preprocessing/tokenize_chunks_%j.out
+#SBATCH --error=/home/riru140e/rrutmann/logs/soofi_preprocessing/tokenize_chunks_%j.err
 #SBATCH --array=0-19
 
 # Paths (set these to real host locations before submitting):

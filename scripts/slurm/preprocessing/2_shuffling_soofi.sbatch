@@ -4,6 +4,8 @@
 #SBATCH --cpus-per-task=1
 #SBATCH --time=00:30:00
 #SBATCH --mem=150G
+#SBATCH --output=/home/riru140e/rrutmann/logs/soofi_preprocessing/shuffling_%j.out
+#SBATCH --error=/home/riru140e/rrutmann/logs/soofi_preprocessing/shuffling_%j.err
 #SBATCH --array=1-30 # array range should match the number of files to shuffle
 
 # Paths (set these to real host locations before submitting):

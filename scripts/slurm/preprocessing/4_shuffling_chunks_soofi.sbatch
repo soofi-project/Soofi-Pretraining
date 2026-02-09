@@ -4,6 +4,8 @@
 #SBATCH --cpus-per-task=1
 #SBATCH --time=00:40:00
 #SBATCH --mem=170G
+#SBATCH --output=/home/riru140e/rrutmann/logs/soofi_preprocessing/shuffling_chunks_%j.out
+#SBATCH --error=/home/riru140e/rrutmann/logs/soofi_preprocessing/shuffling_chunks_%j.err
 #SBATCH --array=1-20  # array range should match the number of chunks used in chunking step
 
 # Paths (set these to real host locations before submitting):

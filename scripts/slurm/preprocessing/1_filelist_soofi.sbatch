@@ -2,6 +2,8 @@
 #SBATCH --nodes=1
 #SBATCH --tasks-per-node=1
 #SBATCH --cpus-per-task=8
+#SBATCH --output=/home/riru140e/rrutmann/logs/soofi_preprocessing/filelist_%j.out
+#SBATCH --error=/home/riru140e/rrutmann/logs/soofi_preprocessing/filelist_%j.err
 #SBATCH --time=01:00:00
 
 
