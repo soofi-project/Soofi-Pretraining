@@ -276,7 +276,23 @@ def main() -> None:
 
     with tempfile.TemporaryDirectory(dir=args.tmp_dir) as tmp_dir:
         print(f"Processing {len(items)} files into {num_chunks} chunks using {workers} workers...")
-        # ...existing code...
+        print(f"Temporary chunk parts in: {tmp_dir}")
+        with ProcessPoolExecutor(
+            max_workers=workers,
+            initializer=_init_worker,
+            initargs=(tmp_dir, num_chunks),
+        ) as ex:
+            futures = [
+                ex.submit(process_file, rel, str(root_dir), num_chunks, tmp_dir)
+                for rel in items
+            ]
+            for f in as_completed(futures):
+                f.result()
+
+        print("Concatenating chunk parts...")
+        concat_parts(Path(tmp_dir), out_dir, num_chunks, workers=concat_workers)
+
+    print(f"Done. Output in: {out_dir}")
 
 if __name__ == "__main__":
     main()
