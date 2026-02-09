@@ -4,7 +4,7 @@
 #SBATCH --cpus-per-task=1
 #SBATCH --time=00:40:00
 #SBATCH --mem=170G
-#SBATCH --array=1-20
+#SBATCH --array=1-20  # array range should match the number of chunks used in chunking step
 
 # Paths (set these to real host locations before submitting):
 SINGULARITY_IMAGE=/home/riru140e/rrutmann/container/nemo_25_09_nccl_2_29_2-1.sif	# Singularity image file.

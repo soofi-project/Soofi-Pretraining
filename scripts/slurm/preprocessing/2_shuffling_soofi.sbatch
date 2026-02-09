@@ -4,7 +4,7 @@
 #SBATCH --cpus-per-task=1
 #SBATCH --time=00:30:00
 #SBATCH --mem=150G
-#SBATCH --array=1-30
+#SBATCH --array=1-30 # array range should match the number of files to shuffle
 
 # Paths (set these to real host locations before submitting):
 SINGULARITY_IMAGE=/home/riru140e/rrutmann/container/nemo_25_09_nccl_2_29_2-1.sif	# Singularity image file.
