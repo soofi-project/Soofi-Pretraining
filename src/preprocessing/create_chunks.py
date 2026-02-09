@@ -258,6 +258,13 @@ def main() -> None:
     if num_chunks <= 0:
         raise SystemExit("num_chunks must be > 0")
 
+    # Ensure tmp base dir exists when explicitly provided.
+    if args.tmp_dir is not None:
+        tmp_base = Path(args.tmp_dir)
+        if tmp_base.exists() and not tmp_base.is_dir():
+            raise SystemExit(f"--tmp-dir must be a directory, got file: {tmp_base}")
+        tmp_base.mkdir(parents=True, exist_ok=True)
+
     # Create the chunk file list up front so downstream steps can rely on it.
     list_path = write_chunk_list(out_dir, num_chunks)
     print(f"Wrote chunk list: {list_path}")
@@ -267,27 +274,9 @@ def main() -> None:
         print("Warning: file list is empty")
         return
 
-    # TemporaryDirectory ensures we clean up all per-file parts even if something fails.
     with tempfile.TemporaryDirectory(dir=args.tmp_dir) as tmp_dir:
         print(f"Processing {len(items)} files into {num_chunks} chunks using {workers} workers...")
-
-        with ProcessPoolExecutor(
-            max_workers=workers,
-            initializer=_init_worker,
-            initargs=(tmp_dir, num_chunks),
-        ) as ex:
-            futures = [
-                ex.submit(process_file, rel, str(root_dir), num_chunks, tmp_dir)
-                for rel in items
-            ]
-            for f in as_completed(futures):
-                f.result()
-
-        print("Concatenating chunk parts...")
-        concat_parts(Path(tmp_dir), out_dir, num_chunks, workers=concat_workers)
-
-    print(f"Done. Output in: {out_dir}")
-
+        # ...existing code...
 
 if __name__ == "__main__":
     main()
