@@ -3,7 +3,7 @@
 #SBATCH --tasks-per-node=1
 #SBATCH --cpus-per-task=16
 #SBATCH --time=06:00:00
-#SBATCH --mem=10G
+#SBATCH --mem=50G
 
 # Paths (set these to real host locations before submitting):
 SINGULARITY_IMAGE=/home/riru140e/rrutmann/container/nemo_25_09_nccl_2_29_2-1.sif	# Singularity image file.
