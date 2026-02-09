@@ -92,13 +92,15 @@ python3 create_chunks.py \
     --tmp-dir /path/to/tmp/dir
 ```
 
+Next to the chunks, this also creates the file `chunk_files.txt` containing the relative paths to the chunks, which we will use in the next step.
+
 ## 4. Shuffle chunk files
 
 To shuffle the individual chunk files, we run the following command:
 
 ```bash
 cd src/preprocessing
-sh shuffle_jsonl_files.sh file_list.txt /path/to/chunked_soofi_data /path/to/shuffled_chunked_soofi_data  
+sh shuffle_jsonl_files.sh /path/to/chunked_soofi_data/chunk_files.txt /path/to/chunked_soofi_data /path/to/shuffled_chunked_soofi_data  
 ```
 
 ## 5. Tokenize the chunk data files and store them as separate pbin files
