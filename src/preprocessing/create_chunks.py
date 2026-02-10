@@ -121,7 +121,7 @@ def compute_chunk_sizes(total: int, n: int) -> List[int]:
     return [base + (1 if i < rem else 0) for i in range(n)]
 
 
-def process_file(relpath: str, root_dir: str, num_chunks: int, tmp_dir: str) -> None:
+def process_file(relpath: str, root_dir: str, num_chunks: int) -> None:
     """Split one input JSONL and append to this worker's per-chunk temp files."""
     if not relpath:
         print("Warning: skipping empty path in file list")
@@ -145,33 +145,16 @@ def process_file(relpath: str, root_dir: str, num_chunks: int, tmp_dir: str) -> 
         raise RuntimeError("Worker outputs not initialized; expected ProcessPoolExecutor initializer")
 
     # Pass 2: stream the file and write line ranges into chunk part files.
-    # We open only the currently-active chunk output file to reduce:
-    # - number of simultaneously open file descriptors
-    # - Python IO buffer overhead
     current = 0
-    remaining = sizes[0] if sizes else 0
-
-    def advance_to_next_nonempty_chunk(cur: int) -> int:
-        while cur < num_chunks and sizes[cur] == 0:
-            cur += 1
-        return cur
-
-    # Skip leading zero-sized chunks (can happen if total_lines < num_chunks).
-    current = advance_to_next_nonempty_chunk(current)
-    if current >= num_chunks:
-        return
-
+    remaining = sizes[0]
     dst = _WORKER_HANDLES[current]
 
-    # Read side is also buffered for throughput.
+    # Read side is buffered for throughput.
     with file_path.open("r", encoding="utf-8", buffering=1024 * 1024) as src:
         for line in src:
             # When we've written enough lines for the current chunk, advance to the next chunk.
             while remaining == 0 and current + 1 < num_chunks:
                 current += 1
-                current = advance_to_next_nonempty_chunk(current)
-                if current >= num_chunks:
-                    break
                 dst = _WORKER_HANDLES[current]
                 remaining = sizes[current]
 
@@ -284,7 +267,7 @@ def main() -> None:
             initargs=(tmp_dir, num_chunks),
         ) as ex:
             futures = [
-                ex.submit(process_file, rel, str(root_dir), num_chunks, tmp_dir)
+                ex.submit(process_file, rel, str(root_dir), num_chunks)
                 for rel in items
             ]
             for f in as_completed(futures):
