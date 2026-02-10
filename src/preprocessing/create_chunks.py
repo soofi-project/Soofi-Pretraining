@@ -124,6 +124,7 @@ def compute_chunk_sizes(total: int, n: int) -> List[int]:
 def process_file(relpath: str, root_dir: str, num_chunks: int, tmp_dir: str) -> None:
     """Split one input JSONL and append to this worker's per-chunk temp files."""
     if not relpath:
+        print("Warning: skipping empty path in file list")
         return
     file_path = Path(root_dir) / relpath
     if not file_path.is_file():
