@@ -164,6 +164,10 @@ def process_file(relpath: str, root_dir: str, num_chunks: int) -> None:
 
             dst.write(line)
             remaining -= 1
+    
+    # Ensure worker buffers are pushed to disk before concat
+    for h in _WORKER_HANDLES:
+        h.flush()
 
 
 def _concat_one_chunk(i: int, parts: list[Path], out_dir: Path, copy_buf: int) -> None:
