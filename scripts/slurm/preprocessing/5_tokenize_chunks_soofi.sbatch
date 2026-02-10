@@ -17,7 +17,7 @@ HF_TOKEN_FILE="${HOME}/.config/huggingface/token" # Optional: Read HF token from
 
 # Paths inside the container:
 ROOT_DIR=/data/soofi_test_preprocessing/chunked_shuffled/hplt3/ita_Latn
-OUTPUT_DIR=/data/soofi_test_preprocessing/chunked_tokenized/hplt3/ita_Latn
+OUTPUT_DIR=/data/soofi_test_preprocessing/chunked_tokenized2/hplt3/ita_Latn
 
 # Optional HF auth: only error if HF_TOKEN_FILE is set (non-empty) AND missing.
 if [[ -n "${HF_TOKEN_FILE:-}" ]]; then
@@ -53,9 +53,9 @@ srun singularity exec \
   bash -lc "
     /opt/venv/bin/python3 /opt/megatron-lm/tools/preprocess_data.py \
         --input ${ROOT_DIR}/chunk_${SLURM_ARRAY_TASK_ID}.jsonl \
-        --output-prefix ${OUTPUT_DIR}/train_text_document_${SLURM_ARRAY_TASK_ID} \
+        --output-prefix ${OUTPUT_DIR}/chunk_${SLURM_ARRAY_TASK_ID}\
         --tokenizer-type HuggingFaceTokenizer \
-        --tokenizer-model meta-llama/Llama-3.1-8B \
+        --tokenizer-model nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16 \
         --log-interval 100 \
         --workers 8 \
         --append-eod
