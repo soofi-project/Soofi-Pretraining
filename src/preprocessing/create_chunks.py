@@ -216,7 +216,7 @@ def concat_parts(tmp_dir: Path, out_dir: Path, num_chunks: int, workers: int = 1
 
     copy_buf = 1024 * 1024  # 1 MiB
 
-    workers = max(1, int(workers))
+    workers = max(1, workers)
     
     # Single-threaded concatenation.
     if workers == 1:
