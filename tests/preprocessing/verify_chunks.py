@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import argparse
 from collections import Counter
 import json
 
@@ -6,8 +7,29 @@ from pathlib import Path
 
 import matplotlib.pyplot as plt
 
-SRC_ROOT = Path("/home/riru140e/rrutmann/data/soofi/test_preprocessing/sample_data")
-CHUNK_DIR = Path("/home/riru140e/rrutmann/data/soofi/test_preprocessing/sample_data_processed/chunked_shuffled")
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--src-root",
+        type=Path,
+        required=True,
+        help="Root directory containing source jsonl files.",
+    )
+    parser.add_argument(
+        "--chunk-dir",
+        type=Path,
+        required=True,
+        help="Directory containing chunk_*.jsonl files.",
+    )
+    parser.add_argument(
+        "--plot-path",
+        type=Path,
+        default=None,
+        help="Output path for boxplot image (defaults to <chunk-dir>/chunk_line_id_boxplot.png).",
+    )
+    return parser.parse_args()
+
 
 def _file_id_from_record(record: dict) -> str:
     return "/".join([record["parent_folder"], record["folder"], record["filename"]])
@@ -61,9 +83,14 @@ def verify_one_file(src_path: Path, chunk_files: list[Path]) -> bool:
 
 
 def main() -> None:
-    chunk_files = sorted(CHUNK_DIR.glob("chunk_*.jsonl"))
+    args = parse_args()
+    src_root = args.src_root
+    chunk_dir = args.chunk_dir
+    plot_path = args.plot_path or (chunk_dir / "chunk_line_id_boxplot.png")
+
+    chunk_files = sorted(chunk_dir.glob("chunk_*.jsonl"))
     if not chunk_files:
-        raise SystemExit(f"No chunk files found in {CHUNK_DIR}")
+        raise SystemExit(f"No chunk files found in {chunk_dir}")
 
     # Collect all line IDs per chunk for boxplot visualization.
     chunk_line_ids: dict[str, list[int]] = {cf.name: [] for cf in chunk_files}
@@ -74,9 +101,9 @@ def main() -> None:
                 if "id" in record:
                     chunk_line_ids[cf.name].append(record["id"])
 
-    src_files = sorted(SRC_ROOT.rglob("*.jsonl"))
+    src_files = sorted(src_root.rglob("*.jsonl"))
     if not src_files:
-        raise SystemExit(f"No source jsonl files found under {SRC_ROOT}")
+        raise SystemExit(f"No source jsonl files found under {src_root}")
 
     all_ok = True
     for src_path in src_files:
@@ -98,7 +125,7 @@ def main() -> None:
     plt.ylabel("Line ID")
     plt.tight_layout()
 
-    plot_path = CHUNK_DIR / "chunk_line_id_boxplot.png"
+    plot_path.parent.mkdir(parents=True, exist_ok=True)
     plt.savefig(plot_path, dpi=200)
     print(f"Wrote boxplot to: {plot_path}")
 
