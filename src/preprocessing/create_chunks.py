@@ -65,6 +65,18 @@ def _init_worker(tmp_dir: str, num_chunks: int) -> None:
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser()
     p.add_argument("--file_list", help="Text file with JSONL paths (one per line)")
+    p.add_argument(
+        "--file-list-start",
+        type=int,
+        default=None,
+        help="0-based start line index (inclusive) to filter file_list.",
+    )
+    p.add_argument(
+        "--file-list-end",
+        type=int,
+        default=None,
+        help="0-based end line index (exclusive) to filter file_list.",
+    )
     p.add_argument("--root_dir", help="Base directory for relative paths")
     p.add_argument("--output_dir", help="Directory for chunk_*.jsonl outputs")
     p.add_argument("--num_chunks", type=int, help="Number of chunks")
@@ -83,14 +95,19 @@ def parse_args() -> argparse.Namespace:
     return p.parse_args()
 
 
-def read_file_list(path: Path) -> List[str]:
+def read_file_list(path: Path, start: Optional[int] = None, end: Optional[int] = None) -> List[str]:
     """Read non-empty lines from a file list.
 
-    Keeps the raw paths as strings.
+    Keeps the raw paths as strings. Optional `start` and `end` filter by 0-based
+    line indices (inclusive start, exclusive end).
     """
     items: List[str] = []
     with path.open("r", encoding="utf-8") as f:
-        for line in f:
+        for idx, line in enumerate(f):
+            if start is not None and idx < start:
+                continue
+            if end is not None and idx >= end:
+                break
             rel = line.strip()
             if rel:
                 items.append(rel)
@@ -257,7 +274,18 @@ def main() -> None:
     list_path = write_chunk_list(out_dir, num_chunks)
     print(f"Wrote chunk list: {list_path}")
 
-    items = read_file_list(file_list)
+    if args.file_list_start is not None and args.file_list_start < 0:
+        raise SystemExit("--file-list-start must be >= 0")
+    if args.file_list_end is not None and args.file_list_end < 0:
+        raise SystemExit("--file-list-end must be >= 0")
+    if (
+        args.file_list_start is not None
+        and args.file_list_end is not None
+        and args.file_list_end < args.file_list_start
+    ):
+        raise SystemExit("--file-list-end must be >= --file-list-start")
+
+    items = read_file_list(file_list, start=args.file_list_start, end=args.file_list_end)
     if not items:
         print("Warning: file list is empty")
         return
