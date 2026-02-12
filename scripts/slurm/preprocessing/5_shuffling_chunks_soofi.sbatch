@@ -2,7 +2,7 @@
 #SBATCH --nodes=1
 #SBATCH --tasks-per-node=1
 #SBATCH --cpus-per-task=1
-#SBATCH --time=00:40:00
+#SBATCH --time=05:00:00
 #SBATCH --mem=170G
 #SBATCH --output=/home/riru140e/rrutmann/logs/soofi_preprocessing/shuffling_chunks_%j.out
 #SBATCH --error=/home/riru140e/rrutmann/logs/soofi_preprocessing/shuffling_chunks_%j.err
@@ -16,7 +16,7 @@ DATA_DIR=/data/horse/ws/s6690609-gptx_traindata/s6690609-gptx_traindata-17442396
 # Paths inside the container:
 FILE_LIST=/data/soofi_test_preprocessing/chunked/hplt3/ita_Latn/chunk_files.txt
 ROOT_DIR=/data/soofi_test_preprocessing/chunked/hplt3/ita_Latn
-OUTPUT_DIR=/data/soofi_test_preprocessing/chunked_shuffled/hplt3/ita_Latn
+OUTPUT_DIR=/data/soofi_test_preprocessing/chunked_shuffled2/hplt3/ita_Latn
 
 
 export OMP_NUM_THREADS=$SLURM_CPUS_PER_TASK
