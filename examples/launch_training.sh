@@ -37,12 +37,14 @@ CONTAINER_IMAGE="/leonardo_work/EUHPC_D21_101/deployment/singularity/images/nemo
 RUN_SCRIPT_NAME="llama31_8b_resiliency_recipe.py"
 RUN_SCRIPT_PATH="${PROJECT_ROOT}/examples/${RUN_SCRIPT_NAME}"
 EXPERIMENT_DIR="${PROJECT_ROOT}/experiments/megatron-bridge-train-${SLURM_JOB_ID}"
+CHECKPOINT_MONITOR_SCRIPT="${PROJECT_ROOT}/scripts/monitor_latest_checkpoint.sh"
 
 # --- Feature Toggles ---
 ENABLE_NCCL_TESTS=true        # Set to false to skip NCCL performance tests
 ENABLE_NCCL_INSPECTOR=true    # Set to false to disable NCCL Inspector profiling
 # NOTE if you enable fault tolerance, make sure your run script has FT config enabled! 
 ENABLE_FAULT_TOLERANCE=true  # Set to true to use ft_launcher, false for standard torchrun
+ENABLE_CHECKPOINT_MONITOR=false   # Set to true to enable monitoring of latest checkpoints
 
 # --- Resiliency / Fault Tolerance Settings ---
 FT_MAX_RESTARTS=5
@@ -159,7 +161,36 @@ if [ "$ENABLE_NCCL_TESTS" = true ]; then
 fi
 
 # ============================================================================
-# 5. MEGATRON BRIDGE TRAINING
+# 5. Checkpoint Monitor (Optional)
+# Note: This is a simple script that watches for new checkpoints and can be extended
+# to trigger transfers, conversions, or evaluations.
+# ============================================================================
+
+if [ "$ENABLE_CHECKPOINT_MONITOR" = true ]; then
+    echo "=========================================="
+    echo "Starting Checkpoint Monitor"
+    echo "=========================================="
+    
+    # We run the monitor in the background so it doesn't block the main training process.
+    # It will log its output to a file in the logs directory.
+    MONITOR_LOG_FILE="${EXPERIMENT_DIR}/logs/checkpoint_monitor.log"
+    mkdir -p "${EXPERIMENT_DIR}/logs"
+    
+    bash ${CHECKPOINT_MONITOR_SCRIPT} \
+        "${EXPERIMENT_DIR}/checkpoints/qwen3_1p7b" \
+        --start-from-latest=true \
+        --skip-root-check \
+        > "$MONITOR_LOG_FILE" 2>&1 &
+    
+    # Ensure monitor stops when the batch script exits
+    MONITOR_PID=$!
+    trap 'kill "$MONITOR_PID" 2>/dev/null || true' EXIT
+
+    echo "✅ Checkpoint Monitor started in background. Logs in: ${MONITOR_LOG_FILE}"
+fi
+
+# ============================================================================
+# 6. MEGATRON BRIDGE TRAINING
 # ============================================================================
 
 echo "=========================================="
