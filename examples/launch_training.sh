@@ -172,15 +172,15 @@ if [ "$ENABLE_CHECKPOINT_MONITOR" = true ]; then
     echo "=========================================="
     
     # We run the monitor in the background so it doesn't block the main training process.
-    # It will log its output to a file in the experiment directory.
-    MONITOR_LOG_FILE="${EXPERIMENT_DIR}/checkpoint_monitor.log"
+    # It will log its output to a file in the logs directory.
+    MONITOR_LOG_FILE="${EXPERIMENT_DIR}/logs/checkpoint_monitor.log"
+    mkdir -p "${EXPERIMENT_DIR}/logs"
     
-    # Run the monitor script inside the container to ensure it has access to the same filesystem and environment
-    ${CHECKPOINT_MONITOR_SCRIPT} \
+    bash ${CHECKPOINT_MONITOR_SCRIPT} \
         "${EXPERIMENT_DIR}/checkpoints/qwen3_1p7b" \
         --start-from-latest=true \
         --skip-root-check \
-        > "$MONITOR_LOG" 2>&1 &
+        > "$MONITOR_LOG_FILE" 2>&1 &
     
     # Ensure monitor stops when the batch script exits
     MONITOR_PID=$!
