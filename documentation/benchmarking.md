@@ -55,6 +55,8 @@
         singularity exec --nv \
         "${CONTAINER_IMAGE}" ${TEST_CMD} ${TEST_ARGS}
     ```
+- Inner node bandwidth measurements using [nvbandwidth](https://github.com/NVIDIA/nvbandwidth):
+  - E.g. `./nvbandwidth -t host_to_device_memcpy_ce -b <message_size> -i 5`
 
 ## Scaling Tests
 
@@ -74,8 +76,6 @@
 
 - Similar to the `Megatron-Bridge` tests, the goal is to test the scaling of distributed training across multiple nodes and GPUs, and to identify any bottlenecks in the communication or computation.
 
-## Additional Sources
+## Additional Source
 
 - https://huggingface.co/spaces/HuggingFaceTB/smol-training-playbook
-- https://docs.nvidia.com/gpudirect-storage/troubleshooting-guide/index.html
-- http://wili.cc/blog/gpu-burn.html
