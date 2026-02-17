@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import atexit
+import logging
 import os
 import shutil
 import subprocess
@@ -30,8 +31,10 @@ from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, as_compl
 from pathlib import Path
 from typing import IO, List, Optional
 
+_LOG = logging.getLogger(__name__)
+
 # Per-process (worker) chunk outputs to avoid creating num_files*num_chunks temp files.
-_WORKER_HANDLES: Optional[list[IO[str]]] = None
+_WORKER_HANDLES: Optional[list[IO[bytes]]] = None
 _WORKER_DIR: Optional[Path] = None
 
 
@@ -47,8 +50,21 @@ def _close_worker_handles() -> None:
     _WORKER_HANDLES = None
 
 
+def _setup_logging() -> None:
+    """Configure timestamped logging.
+
+    Called in both the main process and worker processes.
+    """
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s %(process)d %(levelname)s %(message)s",
+        datefmt="%Y-%m-%d %H:%M:%S",
+    )
+
+
 def _init_worker(tmp_dir: str, num_chunks: int) -> None:
     """Initializer for ProcessPoolExecutor worker processes."""
+    _setup_logging()
     global _WORKER_HANDLES, _WORKER_DIR
     pid = os.getpid()
     _WORKER_DIR = Path(tmp_dir) / f"worker_{pid}"
@@ -56,7 +72,7 @@ def _init_worker(tmp_dir: str, num_chunks: int) -> None:
 
     # Open once per worker; append across many input files processed by this worker.
     _WORKER_HANDLES = [
-        (_WORKER_DIR / f"chunk_{i}.jsonl").open("a", encoding="utf-8", buffering=1024 * 1024)
+        (_WORKER_DIR / f"chunk_{i}.jsonl").open("ab", buffering=1024 * 1024)
         for i in range(num_chunks)
     ]
     atexit.register(_close_worker_handles)
@@ -123,7 +139,7 @@ def count_lines(path: Path) -> int:
         out = subprocess.check_output(["wc", "-l", str(path)], text=True)
         return int(out.strip().split()[0])
     except Exception:
-        print(f"Warning: Falling back to Python line count for: {path}")
+        _LOG.warning("Falling back to Python line count for: %s", path)
         with path.open("r", encoding="utf-8") as f:
             return sum(1 for _ in f)
 
@@ -138,53 +154,58 @@ def compute_chunk_sizes(total: int, n: int) -> List[int]:
     return [base + (1 if i < rem else 0) for i in range(n)]
 
 
-def process_file(relpath: str, root_dir: str, num_chunks: int) -> None:
+def process_file(relpath: str, root_dir: str, num_chunks: int, split_strategy: str) -> None:
     """Split one input JSONL and append to this worker's per-chunk temp files."""
     if not relpath:
-        print("Warning: skipping empty path in file list")
+        _LOG.warning("Skipping empty path in file list")
         return
     file_path = Path(root_dir) / relpath
     if not file_path.is_file():
-        print(f"Missing file: {file_path}")
+        _LOG.warning("Missing file: %s", file_path)
         return
 
-    # Pass 1: determine how many lines will go into each chunk for this file.
+    touched: set[int] = set()
+
+    if split_strategy == "round_robin":
+        with file_path.open("rb", buffering=64 * 1024 * 1024) as src:
+            for idx, line in enumerate(src):
+                ci = idx % num_chunks
+                _WORKER_HANDLES[ci].write(line)
+                touched.add(ci)
+
+        # Make data visible to concat without flushing all chunk files.
+        for ci in touched:
+            _WORKER_HANDLES[ci].flush()
+        return
+
+    # exact strategy (two-pass)
     total_lines = count_lines(file_path)
     if total_lines == 0:
-        print(f"Skipping empty file: {file_path}")
+        _LOG.info("Skipping empty file: %s", file_path)
         return
 
     sizes = compute_chunk_sizes(total_lines, num_chunks)
 
-    # Use per-worker open handles.
-    global _WORKER_HANDLES
-    if not _WORKER_HANDLES:
-        raise RuntimeError("Worker outputs not initialized; expected ProcessPoolExecutor initializer")
-
-    # Pass 2: stream the file and write line ranges into chunk part files.
     current = 0
     remaining = sizes[0]
     dst = _WORKER_HANDLES[current]
+    touched.add(current)
 
-    # Read side is buffered for throughput.
-    with file_path.open("r", encoding="utf-8", buffering=1024 * 1024) as src:
+    with file_path.open("rb", buffering=64 * 1024 * 1024) as src:
         for line in src:
             # When we've written enough lines for the current chunk, advance to the next chunk.
             while remaining == 0 and current + 1 < num_chunks:
                 current += 1
                 dst = _WORKER_HANDLES[current]
                 remaining = sizes[current]
-
-            # If we've exhausted all non-empty chunks, we're done early.
+                touched.add(current)
             if remaining == 0:
                 break
-
             dst.write(line)
             remaining -= 1
-    
-    # Ensure worker buffers are pushed to disk before concat
-    for h in _WORKER_HANDLES:
-        h.flush()
+
+    for ci in touched:
+        _WORKER_HANDLES[ci].flush()
 
 
 def _concat_one_chunk(i: int, parts: list[Path], out_dir: Path, copy_buf: int) -> None:
@@ -229,7 +250,7 @@ def concat_parts(tmp_dir: Path, out_dir: Path, num_chunks: int, workers: int = 1
         return
 
     # Parallelize per output chunk (independent writes).
-    print(f"Using {min(workers, num_chunks)} threads for concatenation...")
+    _LOG.info("Using %s threads for concatenation...", min(workers, num_chunks))
     with ThreadPoolExecutor(max_workers=min(workers, num_chunks)) as ex:
         futures = [
             ex.submit(_concat_one_chunk, i, parts_by_chunk[i], out_dir, copy_buf)
@@ -250,6 +271,7 @@ def write_chunk_list(out_dir: Path, num_chunks: int, filename: str = "chunk_file
 
 
 def main() -> None:
+    _setup_logging()
     args = parse_args()
     file_list = Path(args.file_list)
     root_dir = Path(args.root_dir)
@@ -272,7 +294,7 @@ def main() -> None:
 
     # Create the chunk file list up front so downstream steps can rely on it.
     list_path = write_chunk_list(out_dir, num_chunks)
-    print(f"Wrote chunk list: {list_path}")
+    _LOG.info("Wrote chunk list: %s", list_path)
 
     if args.file_list_start is not None and args.file_list_start < 0:
         raise SystemExit("--file-list-start must be >= 0")
@@ -287,28 +309,30 @@ def main() -> None:
 
     items = read_file_list(file_list, start=args.file_list_start, end=args.file_list_end)
     if not items:
-        print("Warning: file list is empty")
+        _LOG.warning("File list is empty")
         return
 
     with tempfile.TemporaryDirectory(dir=args.tmp_dir) as tmp_dir:
-        print(f"Processing {len(items)} files into {num_chunks} chunks using {workers} workers...")
-        print(f"Temporary chunk parts in: {tmp_dir}")
+        _LOG.info(
+            "Processing %s files into %s chunks using %s workers...", len(items), num_chunks, workers
+        )
+        _LOG.info("Temporary chunk parts in: %s", tmp_dir)
         with ProcessPoolExecutor(
             max_workers=workers,
             initializer=_init_worker,
             initargs=(tmp_dir, num_chunks),
         ) as ex:
             futures = [
-                ex.submit(process_file, rel, str(root_dir), num_chunks)
+                ex.submit(process_file, rel, str(root_dir), num_chunks, "round_robin")
                 for rel in items
             ]
             for f in as_completed(futures):
                 f.result()
 
-        print("Concatenating chunk parts...")
+        _LOG.info("Concatenating chunk parts...")
         concat_parts(Path(tmp_dir), out_dir, num_chunks, workers=concat_workers)
 
-    print(f"Done. Output in: {out_dir}")
+    _LOG.info("Done. Output in: %s", out_dir)
 
 if __name__ == "__main__":
     main()
