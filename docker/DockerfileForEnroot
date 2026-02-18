@@ -1,0 +1,57 @@
+# 1. Build the Docker image
+#  docker build -t nemo-custom:latest -f DockerfileForEnroot .
+# 2. Save the Docker image as a tar file
+#  docker save nemo-custom:latest -o nemo-custom.tar
+# 3. Import into enroot
+#  enroot import dockerd://nemo-custom:latest
+# Alternative: Import directly from Docker daemon
+#  enroot import docker://nemo-custom:latest
+# 4. Create an enroot container
+#  enroot create --name nemo-custom nemo-custom+latest.sqsh
+# 5. Start the container
+#  enroot start nemo-custom nvidia-smi
+# Example command to run an experiment inside the container
+#  enroot start \
+#    --rw \
+#    --mount /data:/data \
+#    --mount /scripts:/scripts:ro \
+#    --mount /output:/output \
+#    --env-file env.list \
+#    --env EXTRA_VAR=value \
+#    --env MASTER_ADDR=node001 \
+#    --env MASTER_PORT=29500 \
+#    --env WORLD_SIZE=8 \
+#    --env RANK=0 \
+#    --env NCCL_SOCKET_IFNAME=ib0 \
+#    --env NCCL_IB_DISABLE=0 \
+#    nemo-custom \
+#    bash -c "cd /output && /scripts/run_experiment.sh"
+
+FROM nvcr.io/nvidia/nemo:25.11.nemotron_3_nano
+
+# Environment variables
+
+ENV NCCL_INSPECTOR_LIB=/opt/nccl-inspector/ext-profiler/inspector/libnccl-profiler-inspector.so
+
+# ---- MPI + nccl-tests ----
+
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends \
+        build-essential \
+        git \
+        ca-certificates && \
+    rm -rf /var/lib/apt/lists/*
+
+RUN mkdir -p /opt/nccl-tests && \
+    cd /opt/nccl-tests && \
+    git clone --depth=1 https://github.com/NVIDIA/nccl-tests.git . && \
+    make -j$(nproc) MPI=1 MPI_HOME=/opt/hpcx/ompi
+
+# ---- NCCL Inspector ----
+
+RUN mkdir -p /opt/nccl-inspector && \
+    cd /opt/nccl-inspector && \
+    git clone --depth=1 https://github.com/NVIDIA/nccl.git . && \
+    cd ext-profiler/inspector && \
+    make -j$(nproc) && \
+    ln -s /opt/nccl-inspector/ext-profiler/inspector/libnccl-profiler-inspector.so /usr/local/lib/
