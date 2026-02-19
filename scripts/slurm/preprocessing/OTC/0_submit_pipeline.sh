@@ -7,11 +7,12 @@ SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # INPUT_DIR: folder that contains raw jsonl files.
 # OUTPUT_DIR: folder where preprocessing artifacts will be written.
 PIPELINE_INPUT_DIR="/data/preprocessing/test/raw_data"
-PIPELINE_OUTPUT_DIR="/data/preprocessing/test/preprocessed2"
-PIPELINE_LOG_DIR="/data/preprocessing/logs/test"
+PIPELINE_OUTPUT_DIR="/data/preprocessing/test/preprocessed3"
+PIPELINE_LOG_DIR="/data/preprocessing/test/logs"
+CLEAN_INTERMEDIATE=0  # 1 => remove intermediates when safe, 0 => keep intermediates for debugging
 mkdir -p "$PIPELINE_LOG_DIR"
 
-COMMON_EXPORTS="ALL,PIPELINE_INPUT_DIR=${PIPELINE_INPUT_DIR},PIPELINE_OUTPUT_DIR=${PIPELINE_OUTPUT_DIR},PIPELINE_LOG_DIR=${PIPELINE_LOG_DIR},PIPELINE_SCRIPTS_DIR=${SCRIPTS_DIR}"
+COMMON_EXPORTS="ALL,PIPELINE_INPUT_DIR=${PIPELINE_INPUT_DIR},PIPELINE_OUTPUT_DIR=${PIPELINE_OUTPUT_DIR},PIPELINE_LOG_DIR=${PIPELINE_LOG_DIR},PIPELINE_SCRIPTS_DIR=${SCRIPTS_DIR},CLEAN_INTERMEDIATE=${CLEAN_INTERMEDIATE}"
 
 submit() {
   local dep="${1:-}"
@@ -37,9 +38,29 @@ submit() {
   echo "$jid"
 }
 
+submit_cleanup() {
+  local dep="${1:?dependency job id required}"
+  local name="${2:?cleanup name required}"
+  local target="${3:?cleanup target path required}"
+
+  if [[ "$CLEAN_INTERMEDIATE" != "1" ]]; then
+    return 0
+  fi
+
+  local jid
+  jid="$(sbatch --parsable \
+    --dependency="afterok:${dep}" \
+    --output="${PIPELINE_LOG_DIR}/cleanup_${name}_%j.out" \
+    --error="${PIPELINE_LOG_DIR}/cleanup_${name}_%j.err" \
+    --export="${COMMON_EXPORTS},CLEAN_TARGET=${target}" \
+    --wrap='set -eu; if [ -e "$CLEAN_TARGET" ]; then rm -rf -- "$CLEAN_TARGET"; echo "Removed: $CLEAN_TARGET"; else echo "Skip (not found): $CLEAN_TARGET"; fi' )"
+  echo "cleanup_${name}: $jid (afterok:${dep})"
+}
+
 echo "PIPELINE_INPUT_DIR:  $PIPELINE_INPUT_DIR"
 echo "PIPELINE_OUTPUT_DIR: $PIPELINE_OUTPUT_DIR"
 echo "PIPELINE_LOG_DIR:    $PIPELINE_LOG_DIR"
+echo "CLEAN_INTERMEDIATE:  $CLEAN_INTERMEDIATE"
 
 j1="$(submit ""    "${SCRIPTS_DIR}/1_filelist_soofi.sbatch")"
 echo "1_filelist: $j1"
@@ -56,17 +77,22 @@ echo "2a_shuffling (submit+wait): $j2"
 
 j3="$(submit "$j2" "${SCRIPTS_DIR}/3_chunking_soofi.sbatch")"
 echo "3a_chunking: $j3"
+submit_cleanup "$j3" "file_list" "${PIPELINE_OUTPUT_DIR}/file_list.txt"
+submit_cleanup "$j3" "shuffled" "${PIPELINE_OUTPUT_DIR}/shuffled"
 
 j4="$(submit "$j3" "${SCRIPTS_DIR}/4_merge_chunk_arrays_soofi.sbatch")"
 echo "4_merge: $j4"
+submit_cleanup "$j4" "chunked" "${PIPELINE_OUTPUT_DIR}/chunked"
 
 j5="$(submit "$j4" "${SCRIPTS_DIR}/5_filelist_chunks_soofi.sbatch")"
 echo "5_chunk_filelist: $j5"
 
 j6="$(submit "$j5" "${SCRIPTS_DIR}/6_shuffling_chunks_soofi.sbatch")"
 echo "6_shuffle_chunks: $j6"
+submit_cleanup "$j6" "chunked_merged" "${PIPELINE_OUTPUT_DIR}/chunked_merged"
 
 j7="$(submit "$j6" "${SCRIPTS_DIR}/7_tokenize_chunks_soofi.sbatch")"
 echo "7_tokenize: $j7"
+submit_cleanup "$j7" "chunked_shuffled" "${PIPELINE_OUTPUT_DIR}/chunked_shuffled"
 
 echo "Pipeline submitted. Final job id: $j7"
