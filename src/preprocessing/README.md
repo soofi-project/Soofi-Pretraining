@@ -5,8 +5,11 @@ The process involves the following steps:
 
 1. Get a list of all files present in the raw data dumps (or a subset of it)
 2. Shuffle each jsonl-file individually
-3. Determine the number of chunks and take sequential chunk of size (|file| // num_chunks) documents from each shuffled file.
-4. Tokenize the chunked data files and store them as separate pbin files
+3. Determine the number of chunks and take sequential chunk of size (|file| // num_chunks) documents from each shuffled file
+4. Merge the chunk files of the different workers
+5. Create a file list for the chunk files, this is used in step 6
+6. Shuffle the chunk files
+7. Tokenize the chunk files and store them as separate pbin files
 
 Shuffling the individual file is done completely in memory and is therefore very fast.
 
@@ -94,7 +97,36 @@ python3 create_chunks.py \
 
 Next to the chunks, this also creates the file `chunk_files.txt` containing the relative paths to the chunks, which we will use in the next step.
 
-## 4. Shuffle chunk files
+## 4. Merge per-task chunk outputs (Slurm)
+
+When running chunk creation via Slurm arrays, each task typically writes its own chunk files into a per-task directory (e.g. `task_<jobid>_<taskid>/chunk_<n>.jsonl`).
+
+Before shuffling/tokenizing, merge these into a single global set of chunk files. A simple merge is a `cat` per chunk index, for example:
+
+```bash
+CHUNK_DIR=/path/to/full_test_shuffled_chunked
+FINAL_OUT=/path/to/full_test_shuffled_chunked_merged
+mkdir -p "$FINAL_OUT"
+
+for i in $(seq 0 19); do
+    cat "$CHUNK_DIR"/task_*/"chunk_${i}.jsonl" > "$FINAL_OUT/chunk_${i}.jsonl"
+done
+```
+
+In the provided Slurm pipeline this corresponds to the merge step (see `scripts/slurm/preprocessing/*/4_merge_chunk_arrays_soofi.sbatch`).
+
+## 5. Generate a file list for chunk files (Slurm)
+
+After merging, generate a list of all merged `chunk_*.jsonl` files, which is used in the next step:
+
+```bash
+cd src/preprocessing/file_list_creation
+sh list_all_jsonl_files.sh /path/to/full_test_shuffled_chunked_merged /path/to/full_test_shuffled_chunked_merged/chunk_file_list.txt
+```
+
+In the provided Slurm pipeline this corresponds to the chunk-filelist step (see `scripts/slurm/preprocessing/*/5_filelist_chunks_soofi.sbatch`).
+
+## 6. Shuffle chunk files
 
 To shuffle the individual chunk files, we run the following command:
 
@@ -103,7 +135,7 @@ cd src/preprocessing
 sh shuffle_jsonl_files.sh /path/to/chunked_soofi_data/chunk_files.txt /path/to/chunked_soofi_data /path/to/shuffled_chunked_soofi_data  
 ```
 
-## 5. Tokenize the chunk data files and store them as separate pbin files
+## 7. Tokenize the chunk data files and store them as separate pbin files
 
 Use `/opt/megatron-lm/tools/preprocess_data.py` to tokenize each chunk file separately:
 
@@ -121,4 +153,4 @@ CHUNK=1
 
 ## Slurm
 
-Usually, you run the preprocessing pipeline on an HPC cluster using SLURM. Example job scripts for TU Dresden’s Barnard cluster are available in `scripts/slurm/preprocessing`.
+Usually, you run the preprocessing pipeline on an HPC cluster using SLURM. Example job scripts are available in `scripts/slurm/preprocessing`.
