@@ -6,12 +6,12 @@ SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # Define pipeline base directories once and pass them to all jobs.
 # INPUT_DIR: folder that contains raw jsonl files.
 # OUTPUT_DIR: folder where preprocessing artifacts will be written.
-PIPELINE_INPUT_DIR="/data/preprocessing/raw_data"
-PIPELINE_OUTPUT_DIR="/data/preprocessing/preprocessed"
-PIPELINE_LOG_DIR="/data/logs/preprocessing/test"
+PIPELINE_INPUT_DIR="/data/preprocessing/test/raw_data"
+PIPELINE_OUTPUT_DIR="/data/preprocessing/test/preprocessed2"
+PIPELINE_LOG_DIR="/data/preprocessing/logs/test"
 mkdir -p "$PIPELINE_LOG_DIR"
 
-COMMON_EXPORTS="ALL,PIPELINE_INPUT_DIR=${PIPELINE_INPUT_DIR},PIPELINE_OUTPUT_DIR=${PIPELINE_OUTPUT_DIR},PIPELINE_LOG_DIR=${PIPELINE_LOG_DIR}"
+COMMON_EXPORTS="ALL,PIPELINE_INPUT_DIR=${PIPELINE_INPUT_DIR},PIPELINE_OUTPUT_DIR=${PIPELINE_OUTPUT_DIR},PIPELINE_LOG_DIR=${PIPELINE_LOG_DIR},PIPELINE_SCRIPTS_DIR=${SCRIPTS_DIR}"
 
 submit() {
   local dep="${1:-}"

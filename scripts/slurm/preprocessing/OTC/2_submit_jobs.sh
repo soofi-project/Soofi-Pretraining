@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SCRIPT_DIR="${PIPELINE_SCRIPTS_DIR:-${SLURM_SUBMIT_DIR:-$PWD}}"
 SBATCH_SCRIPT="${SCRIPT_DIR}/2_shuffling_soofi.sbatch"
 
 # Must match what the sbatch script uses (host paths, not container paths)
@@ -17,6 +17,11 @@ WAIT_FOR_CHILDREN="${WAIT_FOR_CHILDREN:-1}"
 POLL_SECONDS="${POLL_SECONDS:-30}"
 
 mkdir -p "$LOG_DIR"
+
+if [[ ! -f "$SBATCH_SCRIPT" ]]; then
+  echo "ERROR: SBATCH script not found: $SBATCH_SCRIPT" >&2
+  exit 1
+fi
 
 if [[ ! -f "$FILE_LIST" ]]; then
   echo "ERROR: FILE_LIST not found: $FILE_LIST" >&2

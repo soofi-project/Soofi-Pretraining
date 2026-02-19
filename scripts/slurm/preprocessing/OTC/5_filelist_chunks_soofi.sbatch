@@ -14,7 +14,6 @@ SOOFI_TRAINING_DIR=/home/richard.rutmann/repos/SoofiTraining    	# Host repo pat
 OUTPUT_BASE="${PIPELINE_OUTPUT_DIR:?PIPELINE_OUTPUT_DIR is not set}"
 DATA_DIR="${OUTPUT_BASE}/chunked_merged"
 
-
 export OMP_NUM_THREADS=$SLURM_CPUS_PER_TASK
 
 echo "START TIME: $(date)"
@@ -23,7 +22,7 @@ echo "START TIME: $(date)"
 # Additional bind mounts (-B) can be added for datasets, scratch, etc.
 srun apptainer exec \
   -B $SOOFI_TRAINING_DIR:/opt/SoofiTraining \
-  -B "$OUTPUT_BASE:$OUTPUT_BASE" \
+  -B "$DATA_DIR:$DATA_DIR" \
   "$APPTAINER_IMAGE" \
   bash -lc "
     cd /opt/SoofiTraining/src/preprocessing
