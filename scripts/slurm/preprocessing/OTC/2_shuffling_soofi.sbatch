@@ -15,9 +15,9 @@ env | grep -E '^SLURM_MEM_PER_' || true
 # Paths (set these to real host locations before submitting):
 APPTAINER_IMAGE=/home/richard.rutmann/data/container/nemo_25_11.sif   # Apptainer image file.
 SOOFI_TRAINING_DIR=/home/richard.rutmann/repos/SoofiTraining         # Host repo path bind-mounted into container.
-FILE_LIST=/data/preprocessing/preprocessed/file_list.txt
-ROOT_DIR=/data/preprocessing/raw_data
-OUTPUT_DIR=/data/preprocessing/preprocessed/full_test_shuffled
+FILE_LIST="${PIPELINE_OUTPUT_DIR:?PIPELINE_OUTPUT_DIR is not set}/file_list.txt"
+ROOT_DIR="${PIPELINE_INPUT_DIR:?PIPELINE_INPUT_DIR is not set}"
+OUTPUT_DIR="${PIPELINE_OUTPUT_DIR}/shuffled"
 mkdir -p "$OUTPUT_DIR"
 
 export OMP_NUM_THREADS=${SLURM_CPUS_PER_TASK:-1}

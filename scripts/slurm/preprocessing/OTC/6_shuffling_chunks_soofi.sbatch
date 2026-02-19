@@ -13,12 +13,12 @@
 # Paths (set these to real host locations before submitting):
 APPTAINER_IMAGE=/home/richard.rutmann/data/container/nemo_25_11.sif	# Apptainer image file.
 SOOFI_TRAINING_DIR=/home/richard.rutmann/repos/SoofiTraining    	# Host repo path bind-mounted into container.
-DATA_DIR=/data/preprocessing
+OUTPUT_BASE="${PIPELINE_OUTPUT_DIR:?PIPELINE_OUTPUT_DIR is not set}"
 
 # Paths inside the container:
-FILE_LIST=${DATA_DIR}/preprocessed/full_test_shuffled_chunked_merged/chunk_file_list.txt
-ROOT_DIR=/data/preprocessing/preprocessed/full_test_shuffled_chunked_merged
-OUTPUT_DIR=/data/preprocessing/preprocessed/full_test_shuffled_chunked_merged_shuffled
+FILE_LIST=${OUTPUT_BASE}/chunked_merged/chunk_file_list.txt
+ROOT_DIR=${OUTPUT_BASE}/chunked_merged
+OUTPUT_DIR=${OUTPUT_BASE}/chunked_shuffled
 mkdir -p "$OUTPUT_DIR"
 
 export OMP_NUM_THREADS=$SLURM_CPUS_PER_TASK
@@ -29,7 +29,7 @@ echo "START TIME: $(date)"
 # Additional bind mounts (-B) can be added for datasets, scratch, etc.
 srun apptainer exec \
   -B $SOOFI_TRAINING_DIR:/opt/SoofiTraining \
-  -B $DATA_DIR:$DATA_DIR \
+  -B "$OUTPUT_BASE:$OUTPUT_BASE" \
   "$APPTAINER_IMAGE" \
   bash -lc "
     cd /opt/SoofiTraining/src/preprocessing

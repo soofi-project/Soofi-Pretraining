@@ -13,7 +13,8 @@
 # Paths (set these to real host locations before submitting):
 APPTAINER_IMAGE=/home/richard.rutmann/data/container/nemo_25_11.sif	# Apptainer image file.
 SOOFI_TRAINING_DIR=/home/richard.rutmann/repos/SoofiTraining    	# Host repo path bind-mounted into container.
-DATA_DIR=/data/preprocessing
+INPUT_DIR="${PIPELINE_INPUT_DIR:?PIPELINE_INPUT_DIR is not set}"
+OUTPUT_BASE="${PIPELINE_OUTPUT_DIR:?PIPELINE_OUTPUT_DIR is not set}"
 
 # Chunking parameters
 NUM_CHUNKS=20
@@ -32,21 +33,22 @@ export OPENBLAS_NUM_THREADS=1
 
 echo "START TIME: $(date)"
 
-TASK_OUT_DIR="/data/preprocessing/preprocessed/full_test_shuffled_chunked/task_${SLURM_ARRAY_JOB_ID}_${SLURM_ARRAY_TASK_ID}"
+TASK_OUT_DIR="${OUTPUT_BASE}/chunked/task_${SLURM_ARRAY_JOB_ID}_${SLURM_ARRAY_TASK_ID}"
 TMP_DIR="${TASK_OUT_DIR}/tmp"
 mkdir -p "$TMP_DIR"
 
 srun apptainer exec \
   -B $SOOFI_TRAINING_DIR:/opt/SoofiTraining \
-  -B $DATA_DIR:$DATA_DIR \
+  -B "$INPUT_DIR:$INPUT_DIR" \
+  -B "$OUTPUT_BASE:$OUTPUT_BASE" \
   "$APPTAINER_IMAGE" \
   bash -lc "
     cd /opt/SoofiTraining/src/preprocessing
     python3 create_chunks.py \
-      --file_list /home/richard.rutmann/data/preprocessing/preprocessed/file_list.txt \
+      --file_list ${OUTPUT_BASE}/file_list.txt \
       --file-list-start $FILE_LIST_START \
       --file-list-end $FILE_LIST_END \
-      --root_dir /home/richard.rutmann/data/preprocessing/preprocessed/full_test_shuffled \
+      --root_dir ${OUTPUT_BASE}/shuffled \
       --output_dir ${TASK_OUT_DIR} \
       --num_chunks $NUM_CHUNKS \
       --workers $WORKERS \

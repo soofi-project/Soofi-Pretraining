@@ -15,10 +15,11 @@ APPTAINER_IMAGE=/home/richard.rutmann/data/container/nemo_25_11.sif	# Apptainer 
 SOOFI_TRAINING_DIR=/home/richard.rutmann/repos/SoofiTraining    	# Host repo path bind-mounted into container.
 HF_TOKEN_FILE="${HOME}/.config/huggingface/token" # Optional: Read HF token from a protected file (do NOT hardcode into the script).
 HF_CACHE_DIR="/data/cache/hf_cache" # Put HF caches somewhere writable and shared
+OUTPUT_BASE="${PIPELINE_OUTPUT_DIR:?PIPELINE_OUTPUT_DIR is not set}"
 
 # Paths inside the container:
-ROOT_DIR=/data/preprocessing/preprocessed/full_test_shuffled_chunked_merged_shuffled
-OUTPUT_DIR=/data/preprocessing/preprocessed/full_test_shuffled_chunked_merged_shuffled_tokenized
+ROOT_DIR=${OUTPUT_BASE}/chunked_shuffled
+OUTPUT_DIR=${OUTPUT_BASE}/chunked_tokenized
 mkdir -p "$OUTPUT_DIR"
 
 # Optional HF auth: only error if HF_TOKEN_FILE is set (non-empty) AND missing.
@@ -49,8 +50,7 @@ echo "START TIME: $(date)"
 # Additional bind mounts (-B) can be added for datasets, scratch, etc.
 srun apptainer exec \
   -B $SOOFI_TRAINING_DIR:/opt/SoofiTraining \
-  -B $ROOT_DIR:$ROOT_DIR \
-  -B $OUTPUT_DIR:$OUTPUT_DIR \
+  -B "$OUTPUT_BASE:$OUTPUT_BASE" \
   -B $HF_CACHE_DIR:$HF_CACHE_DIR \
   "$APPTAINER_IMAGE" \
   bash -lc "

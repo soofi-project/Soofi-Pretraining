@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-SBATCH_SCRIPT="/home/richard.rutmann/scripts/preprocessing/2_shuffling_soofi.sbatch"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SBATCH_SCRIPT="${SCRIPT_DIR}/2_shuffling_soofi.sbatch"
 
 # Must match what the sbatch script uses (host paths, not container paths)
-FILE_LIST="/home/richard.rutmann/data/preprocessing/preprocessed/file_list.txt"
-ROOT_DIR="/home/richard.rutmann/data/preprocessing/raw_data"
+FILE_LIST="${PIPELINE_OUTPUT_DIR:?PIPELINE_OUTPUT_DIR is not set}/file_list.txt"
+ROOT_DIR="${PIPELINE_INPUT_DIR:?PIPELINE_INPUT_DIR is not set}"
+LOG_DIR="${PIPELINE_LOG_DIR:?PIPELINE_LOG_DIR is not set}"
 
 MIN_MEM_GB=1       # minimum memory to request per job
 OVERHEAD_GB=20     # fixed overhead
@@ -13,6 +15,8 @@ OVERHEAD_GB=20     # fixed overhead
 # If set to 1, this script will wait until all submitted jobs have finished (any status).
 WAIT_FOR_CHILDREN="${WAIT_FOR_CHILDREN:-1}"
 POLL_SECONDS="${POLL_SECONDS:-30}"
+
+mkdir -p "$LOG_DIR"
 
 if [[ ! -f "$FILE_LIST" ]]; then
   echo "ERROR: FILE_LIST not found: $FILE_LIST" >&2
@@ -51,7 +55,9 @@ while IFS= read -r filepath || [[ -n "$filepath" ]]; do
 
   jid="$(sbatch --parsable \
     --mem="${mem_gb}G" \
-    --export=ALL,LINE_INDEX="${line_no}" \
+    --output="${LOG_DIR}/2_shuffling_%j.out" \
+    --error="${LOG_DIR}/2_shuffling_%j.err" \
+    --export=ALL,PIPELINE_INPUT_DIR="${PIPELINE_INPUT_DIR}",PIPELINE_OUTPUT_DIR="${PIPELINE_OUTPUT_DIR}",PIPELINE_LOG_DIR="${PIPELINE_LOG_DIR}",LINE_INDEX="${line_no}" \
     "$SBATCH_SCRIPT")"
 
   jobids+=("$jid")

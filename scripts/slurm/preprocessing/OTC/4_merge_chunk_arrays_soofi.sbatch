@@ -11,10 +11,11 @@
 #SBATCH --nodelist=node[01-10].soofi.otc
 
 # Paths (set these to real host locations before submitting):
-CHUNK_DIR=/data/preprocessing/preprocessed/full_test_shuffled_chunked
+OUTPUT_BASE="${PIPELINE_OUTPUT_DIR:?PIPELINE_OUTPUT_DIR is not set}"
+CHUNK_DIR="${OUTPUT_BASE}/chunked"
 echo "START TIME: $(date)"
 
-FINAL_OUT="/data/preprocessing/preprocessed/full_test_shuffled_chunked_merged"
+FINAL_OUT="${OUTPUT_BASE}/chunked_merged"
 mkdir -p "$FINAL_OUT"
 
 cat $CHUNK_DIR/task_*"/chunk_${SLURM_ARRAY_TASK_ID}.jsonl" \
