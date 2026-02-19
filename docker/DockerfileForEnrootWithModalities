@@ -1,0 +1,40 @@
+# 1. Build the Docker image
+#  docker build -t nemo-custom:modalities -f DockerfileForEnrootWithModalities .
+# 2. Import into enroot
+#  enroot import dockerd://nemo-custom:modalities
+# Alternative: Import directly from Docker daemon
+#  enroot import docker://nemo-custom:modalities
+# 3. Create an enroot container
+#  enroot create --name nemo-custom+modalities nemo-custom+modalities.sqsh
+# 4. Start the container
+#  enroot start nemo-custom+modalities nvidia-smi
+# Example command to run an experiment inside the container
+#  enroot start \
+#    --rw \
+#    --mount /data:/data \
+#    --mount /scripts:/scripts:ro \
+#    --mount /output:/output \
+#    --env-file env.list \
+#    --env EXTRA_VAR=value \
+#    --env MASTER_ADDR=node001 \
+#    --env MASTER_PORT=29500 \
+#    --env NCCL_SOCKET_IFNAME=ib0 \
+#    --env NCCL_IB_DISABLE=0 \
+#    nemo-custom+modalities \
+#    bash -c "cd /output && /scripts/run_experiment.sh"
+# Interactive shell example:
+#  enroot start \
+#    --rw \
+#    --mount /data:/data \
+#    --env EXTRA_VAR=value \
+#    nemo-custom+modalities \
+#    bash
+
+FROM nemo-custom:latest
+
+ENV MODALITIES_VENV_ACTIVATE=/opt/modalities/.venv/bin/activate
+
+RUN cd /opt && git clone https://github.com/Modalities/modalities.git && \
+    cd modalities && \
+    git switch uv_support_for_different_cuda_versions && \
+    uv sync --extra cu130
