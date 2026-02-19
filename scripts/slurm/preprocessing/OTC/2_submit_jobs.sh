@@ -8,6 +8,7 @@ SBATCH_SCRIPT="${SCRIPT_DIR}/2_shuffling_soofi.sbatch"
 FILE_LIST="${PIPELINE_OUTPUT_DIR:?PIPELINE_OUTPUT_DIR is not set}/file_list.txt"
 ROOT_DIR="${PIPELINE_INPUT_DIR:?PIPELINE_INPUT_DIR is not set}"
 LOG_DIR="${PIPELINE_LOG_DIR:?PIPELINE_LOG_DIR is not set}"
+NODELIST="${PIPELINE_NODELIST:-}"
 
 MIN_MEM_GB=1       # minimum memory to request per job
 OVERHEAD_GB=20     # fixed overhead
@@ -58,11 +59,17 @@ while IFS= read -r filepath || [[ -n "$filepath" ]]; do
 
   echo "Submitting line=$line_no file=$input_path size=${size_gib}GiB mem=${mem_gb}G"
 
+  nodelist_args=()
+  if [[ -n "$NODELIST" ]]; then
+    nodelist_args+=(--nodelist="$NODELIST")
+  fi
+
   jid="$(sbatch --parsable \
     --mem="${mem_gb}G" \
     --output="${LOG_DIR}/2_shuffling_%j.out" \
     --error="${LOG_DIR}/2_shuffling_%j.err" \
-    --export=ALL,PIPELINE_INPUT_DIR="${PIPELINE_INPUT_DIR}",PIPELINE_OUTPUT_DIR="${PIPELINE_OUTPUT_DIR}",PIPELINE_LOG_DIR="${PIPELINE_LOG_DIR}",LINE_INDEX="${line_no}" \
+    "${nodelist_args[@]}" \
+    --export=ALL,PIPELINE_INPUT_DIR="${PIPELINE_INPUT_DIR}",PIPELINE_OUTPUT_DIR="${PIPELINE_OUTPUT_DIR}",PIPELINE_LOG_DIR="${PIPELINE_LOG_DIR}",PIPELINE_NODELIST="${PIPELINE_NODELIST:-}",LINE_INDEX="${line_no}" \
     "$SBATCH_SCRIPT")"
 
   jobids+=("$jid")
