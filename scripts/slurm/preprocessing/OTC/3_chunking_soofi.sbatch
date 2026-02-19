@@ -36,14 +36,6 @@ TASK_OUT_DIR="/data/preprocessing/preprocessed/full_test_shuffled_chunked/task_$
 TMP_DIR="${TASK_OUT_DIR}/tmp"
 mkdir -p "$TMP_DIR"
 
-# # use node-local scratch for temp parts
-# TMP_DIR="${SLURM_TMPDIR:-/tmp}/${SLURM_JOB_ID}"
-# mkdir -p "$TMP_DIR"
-
-# echo "TMP_DIR: $TMP_DIR"
-# echo "TMP_DIR filesystem usage (total/used/avail):"
-# df -h "$TMP_DIR"
-
 srun apptainer exec \
   -B $SOOFI_TRAINING_DIR:/opt/SoofiTraining \
   -B $DATA_DIR:$DATA_DIR \

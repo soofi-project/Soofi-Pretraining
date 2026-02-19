@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-SBATCH_SCRIPT="/home/richard.rutmann/scripts/preprocessing/2a_shuffling_soofi.sbatch"
+SBATCH_SCRIPT="/home/richard.rutmann/scripts/preprocessing/2_shuffling_soofi.sbatch"
 
 # Must match what the sbatch script uses (host paths, not container paths)
 FILE_LIST="/home/richard.rutmann/data/preprocessing/preprocessed/file_list.txt"
@@ -89,4 +89,4 @@ while true; do
   sleep "$POLL_SECONDS"
 done
 
-echo "All 2a shuffling jobs finished."
+echo "All shuffling jobs finished."

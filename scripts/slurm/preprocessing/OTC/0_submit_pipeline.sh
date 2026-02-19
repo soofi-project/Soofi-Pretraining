@@ -20,10 +20,10 @@ echo "1_filelist: $j1"
 
 # 2a is a plain shell script; run it as a Slurm job so downstream can depend on it.
 # It will only finish after all per-file shuffling jobs are finished (see modification above).
-j2="$(sbatch --parsable --dependency="afterany:${j1}" --export=ALL,WAIT_FOR_CHILDREN=1 "${SCRIPTS_DIR}/2a_submit_jobs.sh")"
+j2="$(sbatch --parsable --dependency="afterany:${j1}" --export=ALL,WAIT_FOR_CHILDREN=1 "${SCRIPTS_DIR}/2_submit_jobs.sh")"
 echo "2a_shuffling (submit+wait): $j2"
 
-j3="$(submit "$j2" "${SCRIPTS_DIR}/3a_chunking_soofi_round_robin.sbatch")"
+j3="$(submit "$j2" "${SCRIPTS_DIR}/3_chunking_soofi.sbatch")"
 echo "3a_chunking: $j3"
 
 j4="$(submit "$j3" "${SCRIPTS_DIR}/4_merge_chunk_arrays_soofi.sbatch")"
