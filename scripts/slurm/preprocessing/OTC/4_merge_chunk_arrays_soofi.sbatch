@@ -8,7 +8,6 @@
 #SBATCH --mem=10G
 ## Array config: set the upper bound to NUM_CHUNKS-1
 #SBATCH --array=0-19
-#SBATCH --nodelist=node[01-10].soofi.otc
 
 # Paths (set these to real host locations before submitting):
 OUTPUT_BASE="${PIPELINE_OUTPUT_DIR:?PIPELINE_OUTPUT_DIR is not set}"

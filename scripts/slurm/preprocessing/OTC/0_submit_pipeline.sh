@@ -6,12 +6,15 @@ SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # Define pipeline base directories once and pass them to all jobs.
 # INPUT_DIR: folder that contains raw jsonl files.
 # OUTPUT_DIR: folder where preprocessing artifacts will be written.
-PIPELINE_INPUT_DIR="/data/preprocessing/test/raw_data"
-PIPELINE_OUTPUT_DIR="/data/preprocessing/test/preprocessed2"
-PIPELINE_LOG_DIR="/data/preprocessing/test/logs"
-PIPELINE_NODELIST="node[01-10].soofi.otc"
-FILES_PER_JOB=16
-NUM_CHUNKS=20
+PIPELINE_INPUT_DIR="/data/octopus/p_gptx/rrutmann/data/soofi/test_preprocessing/sample_data"
+PIPELINE_OUTPUT_DIR="/data/octopus/p_gptx/rrutmann/data/soofi/test_preprocessing/output"
+PIPELINE_LOG_DIR="/data/octopus/p_gptx/rrutmann/data/soofi/test_preprocessing/logs" # 
+PIPELINE_NODELIST="" # e.g. "node[01-10]" or "nodeA,nodeB,nodeC"; leave empty for no restriction
+PIPELINE_CONTAINER_RUNTIME="singularity"  # allowed: apptainer | singularity
+CONTAINER_IMAGE="/data/octopus/p_gptx/rrutmann/container/nemo_25_09_nccl_2_29_2-1.sif"
+SOOFI_TRAINING_DIR="/data/octopus/p_gptx/rrutmann/projects/Modalities/SoofiTraining" # host path to SoofiTraining repo, will be bind-mounted into container at /opt/SoofiTraining
+FILES_PER_JOB=16 # number of files each array job should process; is used in 3_chunking_soofi.sbatch for parallelization
+NUM_CHUNKS=16
 CLEAN_INTERMEDIATE=0  # 1 => remove intermediates when safe, 0 => keep intermediates for debugging
 mkdir -p "$PIPELINE_LOG_DIR"
 
@@ -22,6 +25,11 @@ fi
 
 if ! [[ "$NUM_CHUNKS" =~ ^[1-9][0-9]*$ ]]; then
   echo "ERROR: NUM_CHUNKS must be a positive integer (got: $NUM_CHUNKS)" >&2
+  exit 1
+fi
+
+if [[ "$PIPELINE_CONTAINER_RUNTIME" != "apptainer" && "$PIPELINE_CONTAINER_RUNTIME" != "singularity" ]]; then
+  echo "ERROR: PIPELINE_CONTAINER_RUNTIME must be 'apptainer' or 'singularity' (got: $PIPELINE_CONTAINER_RUNTIME)" >&2
   exit 1
 fi
 
@@ -42,7 +50,7 @@ CHUNK_ARRAY_SPEC="0-${CHUNK_ARRAY_MAX}"
 NUM_CHUNKS_ARRAY_SPEC="0-$((NUM_CHUNKS - 1))"
 NUM_CHUNKS_ARRAY_SPEC_ONE_BASED="1-${NUM_CHUNKS}"
 
-COMMON_EXPORTS="ALL,PIPELINE_INPUT_DIR=${PIPELINE_INPUT_DIR},PIPELINE_OUTPUT_DIR=${PIPELINE_OUTPUT_DIR},PIPELINE_LOG_DIR=${PIPELINE_LOG_DIR},PIPELINE_SCRIPTS_DIR=${SCRIPTS_DIR},PIPELINE_NODELIST=${PIPELINE_NODELIST},CLEAN_INTERMEDIATE=${CLEAN_INTERMEDIATE},FILES_PER_JOB=${FILES_PER_JOB},NUM_CHUNKS=${NUM_CHUNKS},TOTAL_FILES=${TOTAL_FILES}"
+COMMON_EXPORTS="ALL,PIPELINE_INPUT_DIR=${PIPELINE_INPUT_DIR},PIPELINE_OUTPUT_DIR=${PIPELINE_OUTPUT_DIR},PIPELINE_LOG_DIR=${PIPELINE_LOG_DIR},PIPELINE_SCRIPTS_DIR=${SCRIPTS_DIR},PIPELINE_NODELIST=${PIPELINE_NODELIST},PIPELINE_CONTAINER_RUNTIME=${PIPELINE_CONTAINER_RUNTIME},CONTAINER_IMAGE=${CONTAINER_IMAGE},SOOFI_TRAINING_DIR=${SOOFI_TRAINING_DIR},CLEAN_INTERMEDIATE=${CLEAN_INTERMEDIATE},FILES_PER_JOB=${FILES_PER_JOB},NUM_CHUNKS=${NUM_CHUNKS},TOTAL_FILES=${TOTAL_FILES}"
 
 submit() {
   local dep="${1:-}"
@@ -111,6 +119,9 @@ echo "PIPELINE_INPUT_DIR:  $PIPELINE_INPUT_DIR"
 echo "PIPELINE_OUTPUT_DIR: $PIPELINE_OUTPUT_DIR"
 echo "PIPELINE_LOG_DIR:    $PIPELINE_LOG_DIR"
 echo "PIPELINE_NODELIST:   $PIPELINE_NODELIST"
+echo "CONTAINER_RUNTIME:   $PIPELINE_CONTAINER_RUNTIME"
+echo "CONTAINER_IMAGE:     $CONTAINER_IMAGE"
+echo "SOOFI_TRAINING_DIR:  $SOOFI_TRAINING_DIR"
 echo "FILES_PER_JOB:       $FILES_PER_JOB"
 echo "NUM_CHUNKS:          $NUM_CHUNKS"
 echo "TOTAL_FILES:         $TOTAL_FILES"
@@ -125,11 +136,16 @@ echo "1_filelist: $j1"
 
 # 2a is a plain shell script; run it as a Slurm job so downstream can depend on it.
 # It will only finish after all per-file shuffling jobs are finished (see modification above).
+nodelist_args=()
+if [[ -n "${PIPELINE_NODELIST:-}" ]]; then
+  nodelist_args+=(--nodelist="${PIPELINE_NODELIST}")
+fi
+
 j2="$(sbatch --parsable \
   --dependency="afterany:${j1}" \
   --output="${PIPELINE_LOG_DIR}/2_submit_jobs_%j.out" \
   --error="${PIPELINE_LOG_DIR}/2_submit_jobs_%j.err" \
-  --nodelist="${PIPELINE_NODELIST}" \
+  "${nodelist_args[@]}" \
   --export="${COMMON_EXPORTS},WAIT_FOR_CHILDREN=1" \
   "${SCRIPTS_DIR}/2_submit_jobs.sh")"
 echo "2a_shuffling (submit+wait): $j2"

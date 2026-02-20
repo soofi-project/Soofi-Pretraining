@@ -5,12 +5,16 @@
 #SBATCH --output=/home/richard.rutmann/logs/soofi_preprocessing/5_filelist_%j.out
 #SBATCH --error=/home/richard.rutmann/logs/soofi_preprocessing/5_filelist_%j.err
 #SBATCH --time=01:00:00
-#SBATCH --nodelist=node[01-10].soofi.otc
 
+# Paths (provided by 0_submit_pipeline.sh):
+CONTAINER_IMAGE="${CONTAINER_IMAGE:?CONTAINER_IMAGE is not set}"
+SOOFI_TRAINING_DIR="${SOOFI_TRAINING_DIR:?SOOFI_TRAINING_DIR is not set}"
+CONTAINER_RUNTIME="${PIPELINE_CONTAINER_RUNTIME:-apptainer}"
 
-# Paths (set these to real host locations before submitting):
-APPTAINER_IMAGE=/home/richard.rutmann/data/container/nemo_25_11.sif	# Apptainer image file.
-SOOFI_TRAINING_DIR=/home/richard.rutmann/repos/SoofiTraining    	# Host repo path bind-mounted into container.
+if [[ "$CONTAINER_RUNTIME" != "apptainer" && "$CONTAINER_RUNTIME" != "singularity" ]]; then
+  echo "ERROR: PIPELINE_CONTAINER_RUNTIME must be 'apptainer' or 'singularity' (got: $CONTAINER_RUNTIME)" >&2
+  exit 1
+fi
 OUTPUT_BASE="${PIPELINE_OUTPUT_DIR:?PIPELINE_OUTPUT_DIR is not set}"
 DATA_DIR="${OUTPUT_BASE}/chunked_merged"
 
@@ -20,10 +24,10 @@ echo "START TIME: $(date)"
 
 # Launch the job via srun; Apptainer provides GPUs with --nv.
 # Additional bind mounts (-B) can be added for datasets, scratch, etc.
-srun apptainer exec \
+srun "$CONTAINER_RUNTIME" exec \
   -B $SOOFI_TRAINING_DIR:/opt/SoofiTraining \
   -B "$DATA_DIR:$DATA_DIR" \
-  "$APPTAINER_IMAGE" \
+  "$CONTAINER_IMAGE" \
   bash -lc "
     cd /opt/SoofiTraining/src/preprocessing
     sh file_list_creation/list_all_jsonl_files.sh ${DATA_DIR} ${DATA_DIR}/chunk_file_list.txt

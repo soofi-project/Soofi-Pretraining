@@ -8,11 +8,16 @@
 #SBATCH --mem=10G
 ## Array config: set the upper bound to (num_files/FILES_PER_JOB)-1
 #SBATCH --array=0-30
-#SBATCH --nodelist=node[01-10].soofi.otc
 
-# Paths (set these to real host locations before submitting):
-APPTAINER_IMAGE=/home/richard.rutmann/data/container/nemo_25_11.sif	# Apptainer image file.
-SOOFI_TRAINING_DIR=/home/richard.rutmann/repos/SoofiTraining    	# Host repo path bind-mounted into container.
+# Paths (provided by 0_submit_pipeline.sh):
+CONTAINER_IMAGE="${CONTAINER_IMAGE:?CONTAINER_IMAGE is not set}"
+SOOFI_TRAINING_DIR="${SOOFI_TRAINING_DIR:?SOOFI_TRAINING_DIR is not set}"
+CONTAINER_RUNTIME="${PIPELINE_CONTAINER_RUNTIME:-apptainer}"
+
+if [[ "$CONTAINER_RUNTIME" != "apptainer" && "$CONTAINER_RUNTIME" != "singularity" ]]; then
+  echo "ERROR: PIPELINE_CONTAINER_RUNTIME must be 'apptainer' or 'singularity' (got: $CONTAINER_RUNTIME)" >&2
+  exit 1
+fi
 INPUT_DIR="${PIPELINE_INPUT_DIR:?PIPELINE_INPUT_DIR is not set}"
 OUTPUT_BASE="${PIPELINE_OUTPUT_DIR:?PIPELINE_OUTPUT_DIR is not set}"
 
@@ -47,11 +52,11 @@ TASK_OUT_DIR="${OUTPUT_BASE}/chunked/task_${SLURM_ARRAY_JOB_ID}_${SLURM_ARRAY_TA
 TMP_DIR="${TASK_OUT_DIR}/tmp"
 mkdir -p "$TMP_DIR"
 
-srun apptainer exec \
+srun "$CONTAINER_RUNTIME" exec \
   -B $SOOFI_TRAINING_DIR:/opt/SoofiTraining \
   -B "$INPUT_DIR:$INPUT_DIR" \
   -B "$OUTPUT_BASE:$OUTPUT_BASE" \
-  "$APPTAINER_IMAGE" \
+  "$CONTAINER_IMAGE" \
   bash -lc "
     cd /opt/SoofiTraining/src/preprocessing
     python3 create_chunks.py \

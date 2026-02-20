@@ -5,7 +5,6 @@
 #SBATCH --time=03:00:00
 #SBATCH --output=/home/richard.rutmann/logs/soofi_preprocessing/2a_shuffling_min_mem_%j.out
 #SBATCH --error=/home/richard.rutmann/logs/soofi_preprocessing/2a_shuffling_min_mem_%j.err
-#SBATCH --nodelist=node[01-10].soofi.otc
 # NOTE:
 # - Do NOT hardcode --mem here; pass it via `sbatch --mem=...` per job.
 # - Do NOT hardcode --array here if you want per-file mem; submit one job per file.
@@ -13,8 +12,14 @@
 set -euo pipefail
 env | grep -E '^SLURM_MEM_PER_' || true
 # Paths (set these to real host locations before submitting):
-APPTAINER_IMAGE=/home/richard.rutmann/data/container/nemo_25_11.sif   # Apptainer image file.
-SOOFI_TRAINING_DIR=/home/richard.rutmann/repos/SoofiTraining         # Host repo path bind-mounted into container.
+CONTAINER_IMAGE="${CONTAINER_IMAGE:?CONTAINER_IMAGE is not set}"
+SOOFI_TRAINING_DIR="${SOOFI_TRAINING_DIR:?SOOFI_TRAINING_DIR is not set}"
+CONTAINER_RUNTIME="${PIPELINE_CONTAINER_RUNTIME:-apptainer}"
+
+if [[ "$CONTAINER_RUNTIME" != "apptainer" && "$CONTAINER_RUNTIME" != "singularity" ]]; then
+  echo "ERROR: PIPELINE_CONTAINER_RUNTIME must be 'apptainer' or 'singularity' (got: $CONTAINER_RUNTIME)" >&2
+  exit 1
+fi
 FILE_LIST="${PIPELINE_OUTPUT_DIR:?PIPELINE_OUTPUT_DIR is not set}/file_list.txt"
 ROOT_DIR="${PIPELINE_INPUT_DIR:?PIPELINE_INPUT_DIR is not set}"
 OUTPUT_DIR="${PIPELINE_OUTPUT_DIR}/shuffled"
@@ -42,12 +47,12 @@ export FILE_LIST ROOT_DIR OUTPUT_DIR TASK_LINE_INDEX
 unset SLURM_MEM_PER_CPU || true
 unset SLURM_MEM_PER_GPU || true
 
-srun apptainer exec \
+srun "$CONTAINER_RUNTIME" exec \
   -B "${SOOFI_TRAINING_DIR}:/opt/SoofiTraining" \
   -B "${ROOT_DIR}:${ROOT_DIR}" \
   -B "${OUTPUT_DIR}:${OUTPUT_DIR}" \
   -B "${FILE_LIST}:${FILE_LIST}" \
-  "${APPTAINER_IMAGE}" \
+  "${CONTAINER_IMAGE}" \
   bash -lc 'cd /opt/SoofiTraining/src/preprocessing && sh shuffle_jsonl_files.sh "$FILE_LIST" "$ROOT_DIR" "$OUTPUT_DIR" "$TASK_LINE_INDEX"'
 
 echo "END TIME: $(date)"
