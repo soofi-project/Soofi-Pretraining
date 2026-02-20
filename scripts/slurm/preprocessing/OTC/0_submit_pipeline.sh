@@ -10,20 +10,54 @@ PIPELINE_INPUT_DIR="/data/preprocessing/test/raw_data"
 PIPELINE_OUTPUT_DIR="/data/preprocessing/test/preprocessed2"
 PIPELINE_LOG_DIR="/data/preprocessing/test/logs"
 PIPELINE_NODELIST="node[01-10].soofi.otc"
+FILES_PER_JOB=16
+NUM_CHUNKS=20
 CLEAN_INTERMEDIATE=0  # 1 => remove intermediates when safe, 0 => keep intermediates for debugging
 mkdir -p "$PIPELINE_LOG_DIR"
 
-COMMON_EXPORTS="ALL,PIPELINE_INPUT_DIR=${PIPELINE_INPUT_DIR},PIPELINE_OUTPUT_DIR=${PIPELINE_OUTPUT_DIR},PIPELINE_LOG_DIR=${PIPELINE_LOG_DIR},PIPELINE_SCRIPTS_DIR=${SCRIPTS_DIR},PIPELINE_NODELIST=${PIPELINE_NODELIST},CLEAN_INTERMEDIATE=${CLEAN_INTERMEDIATE}"
+if ! [[ "$FILES_PER_JOB" =~ ^[1-9][0-9]*$ ]]; then
+  echo "ERROR: FILES_PER_JOB must be a positive integer (got: $FILES_PER_JOB)" >&2
+  exit 1
+fi
+
+if ! [[ "$NUM_CHUNKS" =~ ^[1-9][0-9]*$ ]]; then
+  echo "ERROR: NUM_CHUNKS must be a positive integer (got: $NUM_CHUNKS)" >&2
+  exit 1
+fi
+
+TOTAL_FILES="$(find "$PIPELINE_INPUT_DIR" -type f -name '*.jsonl' | wc -l | tr -d '[:space:]')"
+if ! [[ "$TOTAL_FILES" =~ ^[0-9]+$ ]]; then
+  echo "ERROR: failed to determine total file count from $PIPELINE_INPUT_DIR" >&2
+  exit 1
+fi
+
+if [[ "$TOTAL_FILES" -eq 0 ]]; then
+  echo "ERROR: no .jsonl files found under $PIPELINE_INPUT_DIR" >&2
+  exit 1
+fi
+
+CHUNK_ARRAY_TASKS=$(( (TOTAL_FILES + FILES_PER_JOB - 1) / FILES_PER_JOB ))
+CHUNK_ARRAY_MAX=$(( CHUNK_ARRAY_TASKS - 1 ))
+CHUNK_ARRAY_SPEC="0-${CHUNK_ARRAY_MAX}"
+NUM_CHUNKS_ARRAY_SPEC="0-$((NUM_CHUNKS - 1))"
+NUM_CHUNKS_ARRAY_SPEC_ONE_BASED="1-${NUM_CHUNKS}"
+
+COMMON_EXPORTS="ALL,PIPELINE_INPUT_DIR=${PIPELINE_INPUT_DIR},PIPELINE_OUTPUT_DIR=${PIPELINE_OUTPUT_DIR},PIPELINE_LOG_DIR=${PIPELINE_LOG_DIR},PIPELINE_SCRIPTS_DIR=${SCRIPTS_DIR},PIPELINE_NODELIST=${PIPELINE_NODELIST},CLEAN_INTERMEDIATE=${CLEAN_INTERMEDIATE},FILES_PER_JOB=${FILES_PER_JOB},NUM_CHUNKS=${NUM_CHUNKS},TOTAL_FILES=${TOTAL_FILES}"
 
 submit() {
   local dep="${1:-}"
   local script="${2:?script required}"
+  local array_spec="${3:-}"
   local step_name
   step_name="$(basename "$script")"
   step_name="${step_name%.sbatch}"
   local nodelist_args=()
+  local array_args=()
   if [[ -n "${PIPELINE_NODELIST:-}" ]]; then
     nodelist_args+=(--nodelist="${PIPELINE_NODELIST}")
+  fi
+  if [[ -n "$array_spec" ]]; then
+    array_args+=(--array="$array_spec")
   fi
   local jid
   if [[ -n "$dep" ]]; then
@@ -32,6 +66,7 @@ submit() {
       --output="${PIPELINE_LOG_DIR}/${step_name}_%j.out" \
       --error="${PIPELINE_LOG_DIR}/${step_name}_%j.err" \
       "${nodelist_args[@]}" \
+      "${array_args[@]}" \
       --export="$COMMON_EXPORTS" \
       "$script")"
   else
@@ -39,6 +74,7 @@ submit() {
       --output="${PIPELINE_LOG_DIR}/${step_name}_%j.out" \
       --error="${PIPELINE_LOG_DIR}/${step_name}_%j.err" \
       "${nodelist_args[@]}" \
+      "${array_args[@]}" \
       --export="$COMMON_EXPORTS" \
       "$script")"
   fi
@@ -61,6 +97,7 @@ submit_cleanup() {
 
   local jid
   jid="$(sbatch --parsable \
+    --nodes=1 \
     --dependency="afterok:${dep}" \
     --output="${PIPELINE_LOG_DIR}/cleanup_${name}_%j.out" \
     --error="${PIPELINE_LOG_DIR}/cleanup_${name}_%j.err" \
@@ -74,6 +111,13 @@ echo "PIPELINE_INPUT_DIR:  $PIPELINE_INPUT_DIR"
 echo "PIPELINE_OUTPUT_DIR: $PIPELINE_OUTPUT_DIR"
 echo "PIPELINE_LOG_DIR:    $PIPELINE_LOG_DIR"
 echo "PIPELINE_NODELIST:   $PIPELINE_NODELIST"
+echo "FILES_PER_JOB:       $FILES_PER_JOB"
+echo "NUM_CHUNKS:          $NUM_CHUNKS"
+echo "TOTAL_FILES:         $TOTAL_FILES"
+echo "STEP3_ARRAY:         $CHUNK_ARRAY_SPEC"
+echo "STEP4_ARRAY:         $NUM_CHUNKS_ARRAY_SPEC"
+echo "STEP6_ARRAY:         $NUM_CHUNKS_ARRAY_SPEC_ONE_BASED"
+echo "STEP7_ARRAY:         $NUM_CHUNKS_ARRAY_SPEC"
 echo "CLEAN_INTERMEDIATE:  $CLEAN_INTERMEDIATE"
 
 j1="$(submit ""    "${SCRIPTS_DIR}/1_filelist_soofi.sbatch")"
@@ -90,23 +134,23 @@ j2="$(sbatch --parsable \
   "${SCRIPTS_DIR}/2_submit_jobs.sh")"
 echo "2a_shuffling (submit+wait): $j2"
 
-j3="$(submit "$j2" "${SCRIPTS_DIR}/3_chunking_soofi.sbatch")"
+j3="$(submit "$j2" "${SCRIPTS_DIR}/3_chunking_soofi.sbatch" "$CHUNK_ARRAY_SPEC")"
 echo "3a_chunking: $j3"
 submit_cleanup "$j3" "file_list" "${PIPELINE_OUTPUT_DIR}/file_list.txt"
 submit_cleanup "$j3" "shuffled" "${PIPELINE_OUTPUT_DIR}/shuffled"
 
-j4="$(submit "$j3" "${SCRIPTS_DIR}/4_merge_chunk_arrays_soofi.sbatch")"
+j4="$(submit "$j3" "${SCRIPTS_DIR}/4_merge_chunk_arrays_soofi.sbatch" "$NUM_CHUNKS_ARRAY_SPEC")"
 echo "4_merge: $j4"
 submit_cleanup "$j4" "chunked" "${PIPELINE_OUTPUT_DIR}/chunked"
 
 j5="$(submit "$j4" "${SCRIPTS_DIR}/5_filelist_chunks_soofi.sbatch")"
 echo "5_chunk_filelist: $j5"
 
-j6="$(submit "$j5" "${SCRIPTS_DIR}/6_shuffling_chunks_soofi.sbatch")"
+j6="$(submit "$j5" "${SCRIPTS_DIR}/6_shuffling_chunks_soofi.sbatch" "$NUM_CHUNKS_ARRAY_SPEC_ONE_BASED")"
 echo "6_shuffle_chunks: $j6"
 submit_cleanup "$j6" "chunked_merged" "${PIPELINE_OUTPUT_DIR}/chunked_merged"
 
-j7="$(submit "$j6" "${SCRIPTS_DIR}/7_tokenize_chunks_soofi.sbatch")"
+j7="$(submit "$j6" "${SCRIPTS_DIR}/7_tokenize_chunks_soofi.sbatch" "$NUM_CHUNKS_ARRAY_SPEC")"
 echo "7_tokenize: $j7"
 #submit_cleanup "$j7" "chunked_shuffled" "${PIPELINE_OUTPUT_DIR}/chunked_shuffled"
 

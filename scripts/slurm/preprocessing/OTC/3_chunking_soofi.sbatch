@@ -1,7 +1,7 @@
 #!/bin/bash
 #SBATCH --nodes=1
 #SBATCH --tasks-per-node=1
-#SBATCH --cpus-per-task=1 # Set to FILES_PER_JOB
+#SBATCH --cpus-per-task=8
 #SBATCH --time=12:00:00
 #SBATCH --output=/home/richard.rutmann/logs/soofi_preprocessing/3a_chunking_round_robin_1_fpj_%j.out
 #SBATCH --error=/home/richard.rutmann/logs/soofi_preprocessing/3a_chunking_round_robin_1_fpj_%j.err
@@ -17,10 +17,20 @@ INPUT_DIR="${PIPELINE_INPUT_DIR:?PIPELINE_INPUT_DIR is not set}"
 OUTPUT_BASE="${PIPELINE_OUTPUT_DIR:?PIPELINE_OUTPUT_DIR is not set}"
 
 # Chunking parameters
-NUM_CHUNKS=20
+NUM_CHUNKS="${NUM_CHUNKS:-20}"
 WORKERS=${SLURM_CPUS_PER_TASK}
 CONCAT_WORKERS=$WORKERS
-FILES_PER_JOB=1
+FILES_PER_JOB="${FILES_PER_JOB:-16}"
+
+if ! [[ "$NUM_CHUNKS" =~ ^[1-9][0-9]*$ ]]; then
+  echo "ERROR: NUM_CHUNKS must be a positive integer (got: $NUM_CHUNKS)" >&2
+  exit 1
+fi
+
+if ! [[ "$FILES_PER_JOB" =~ ^[1-9][0-9]*$ ]]; then
+  echo "ERROR: FILES_PER_JOB must be a positive integer (got: $FILES_PER_JOB)" >&2
+  exit 1
+fi
 
 # 0-based line range for this array task; this is used by create_chunks.py to determine which files to process
 # in this job and allows multiple jobs to run in parallel without overlap.
