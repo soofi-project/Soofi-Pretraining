@@ -22,6 +22,10 @@ def main() -> None:
 
     config.model.moe_per_layer_logging = True
 
+    checkpoint_dir = "/resuls/checkpoints"
+    config.checkpoint.save = checkpoint_dir
+    config.checkpoint.save_interval = 20
+
     pretrain(config=config, forward_step_func=forward_step)
 
 
