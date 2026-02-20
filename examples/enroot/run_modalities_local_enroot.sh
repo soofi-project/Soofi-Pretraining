@@ -19,3 +19,4 @@ enroot start \
                 --config_file_path /workspace/llama3_8b_fsdp.yaml \
                 --experiments_root_path /results \
         '
+    || echo "Training failed, check logs"
