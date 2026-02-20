@@ -17,6 +17,7 @@
 #SBATCH --time=23:59:00
 #SBATCH --output=slurm-%j.out
 #SBATCH --error=slurm-%j.err
+#SBATCH --mem=0
 #SBATCH --exclusive
 #SBATCH --signal=B:SIGUSR2@600
 
