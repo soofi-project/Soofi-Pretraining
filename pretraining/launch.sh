@@ -30,7 +30,7 @@ module purge
 EXPERIMENT_NAME="nemotron_3_nano-100b-pretrain"
 
 # --- Paths ---
-PROJECT_ROOT="/leonardo_work/EUHPC_E05_119/dfitzek0/distributed_training"
+PROJECT_ROOT="/leonardo_work/EUHPC_E05_119/dfitzek0/SoofiTraining"
 DATA_ROOT="/leonardo_scratch/large/userexternal/dfitzek0/data"
 CHECKPOINTS_ROOT="/leonardo_scratch/large/userexternal/dfitzek0/checkpoints"
 CONTAINER_IMAGE="/leonardo_work/EUHPC_D21_101/deployment/singularity/images/nemo_25_11_nccl_2_29_2.sif"

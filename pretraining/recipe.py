@@ -20,7 +20,7 @@ def main() -> None:
     experiment_name = os.environ.get("EXPERIMENT_NAME", "nemotron_3_nano-100b-pretrain")
     experiment_dir = os.environ.get(
         "EXPERIMENT_DIR",
-        f"/workspaces/distributed_training/experiments/pretraining/{experiment_name}"
+        f"/workspaces/SoofiTraining/experiments/pretraining/{experiment_name}"
     )
     rank = int(os.environ.get("RANK", "0"))
 
