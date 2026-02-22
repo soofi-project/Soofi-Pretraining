@@ -7,7 +7,7 @@ from megatron.bridge.training.pretrain import pretrain
 
 def main() -> None:
 
-    # Run once with deepep enabled 
+    # Run once with deepep enabled
     # and once without. see flag below
     config = nemotron_3_nano_pretrain_config(
         enable_deepep=True, 
@@ -22,7 +22,7 @@ def main() -> None:
 
     config.model.moe_per_layer_logging = True
 
-    checkpoint_dir = "/resuls/checkpoints"
+    checkpoint_dir = "/results/checkpoints"
     config.checkpoint.save = checkpoint_dir
     config.checkpoint.save_interval = 20
 

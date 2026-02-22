@@ -24,7 +24,8 @@
 - Run script for local run on single 8 GPU node: run_bridge_local_enroot_nemotron_3.sh
 - Run script for SLURM job: run_bridge_slurm_enroot_nemotron_3.sh
 - Nemotron 3 Nano training config: nemotron_3_recipe.py
-- NOTE: No data file, as a dummy file included in Megatron Bridge is being used.
+- NOTE: With the given config, a dummy file included in Megatron Bridge is being used.
+  - However, an alternative data file is included in data/train_text_document.bin and data/train_text_document.idx.
 
 ## Steps to run
 
