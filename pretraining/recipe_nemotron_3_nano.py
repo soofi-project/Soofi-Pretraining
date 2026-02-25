@@ -2,6 +2,7 @@
 """
 Nemotron-3 Nano 100B Pretraining Recipe
 """
+from glob import glob
 import os
 
 from megatron.bridge.recipes.nemotronh import nemotron_3_nano_pretrain_config
@@ -15,27 +16,34 @@ from megatron.bridge.training.config import (
 from megatron.bridge.training.gpt_step import forward_step
 from megatron.bridge.training.pretrain import pretrain
 
+
 def main() -> None:
-    # --- Environment from SLURM script ---
-    experiment_name = os.environ.get("EXPERIMENT_NAME", "nemotron_3_nano-100b-pretrain")
-    experiment_dir = os.environ.get(
-        "EXPERIMENT_DIR",
-        f"/workspaces/SoofiTraining/experiments/pretraining/{experiment_name}"
-    )
-    rank = int(os.environ.get("RANK", "0"))
+    experiment_dir = "/results"
 
     # Disable DeepEP for Leonardo testing
     config = nemotron_3_nano_pretrain_config(
-        enable_deepep=False, 
+        enable_deepep=True,  # TODO Test if it actually works on B200
     )
 
     config.train.global_batch_size = 3072
+    # TODO set correct values once actual token count is known
     config.train.train_iters = 7944
+    # TODO set to reasonable value on B200
     config.train.micro_batch_size = 1
 
     # === LR Schedule ===
-    config.scheduler.lr_warmup_iters = 160 # ~2% of training
-    config.scheduler.lr_decay_iters = 7944
+    # Paper (arXiv:2512.20848): warmup 8.4B tokens → stable 80% → decay 20% to 1e-5
+    # lr_warmup_iters=333 already matches (333 * 3072 * 8192 ≈ 8.4B tokens at full GBS/seqlen)
+    # Decay phase = 20% of default train_iters (39735) ≈ 7947 iters
+    config.scheduler.lr_decay_style = "WSD"
+    config.scheduler.lr_wsd_decay_style = (
+        "cosine"  # paper unspecified; cosine is smooth
+    )
+    # TODO set correct values once actual token count is known
+    config.scheduler.lr_warmup_iters = 160  # ~2% of training
+    config.scheduler.lr_wsd_decay_iters = 7947
+    config.optimizer.lr = 1e-3  # paper: max LR
+    config.optimizer.min_lr = 1e-5  # paper: min LR
 
     # === Logging ===
     config.logger = LoggerConfig(
@@ -44,19 +52,24 @@ def main() -> None:
         tensorboard_dir=f"{experiment_dir}/logs/tensorboard",
         log_throughput_to_tensorboard=True,
         wandb_project="pretrain-nemotron-3",
-        wandb_exp_name=experiment_name,
+        wandb_exp_name="nemotron_3_nano-pretrain",
         wandb_save_dir=f"{experiment_dir}/logs",
     )
 
     # === Checkpointing ===
-    checkpoint_dir = "/checkpoints"
+    checkpoint_dir = f"{experiment_dir}/checkpoints"
     config.checkpoint.save = checkpoint_dir
     config.checkpoint.load = checkpoint_dir
     config.checkpoint.save_interval = 100
 
     # === Dataset ===
-    dataset_path = "/data/fineweb_100B/tokenized/train_text_document"
-    config.dataset.blend = [[dataset_path], None]
+    # option 1 - glob pattern:
+    datadir = "todo"
+    datasets = list(map(lambda x: x[:-4], glob(f"{datadir}/*.bin")))
+    # option 2 - explicit path(s):
+    dataset_path = "/data/fineweb_100B/tokenized/train_text_document"  # TODO: update with actual path
+    datasets = [dataset_path]
+    config.dataset.blend = [datasets, None]
 
     # === Resilience Configuration ===
     # config.inprocess_restart = InProcessRestartConfig(
@@ -88,16 +101,7 @@ def main() -> None:
     #     enable_logging=True,
     # )
 
-    # === Save Config ===
-    if rank == 0:
-        config.to_yaml(f"{experiment_dir}/config.yaml")
-
     pretrain(config=config, forward_step_func=forward_step)
-
-    if rank == 0:
-        from pathlib import Path
-        completion_marker = Path(experiment_dir) / "training_complete"
-        completion_marker.write_text(f"Completed at iteration {config.train.train_iters}")
 
 
 if __name__ == "__main__":

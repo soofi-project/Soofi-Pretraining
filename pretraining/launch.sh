@@ -38,7 +38,7 @@ CONTAINER_IMAGE="/leonardo_work/EUHPC_D21_101/deployment/singularity/images/nemo
 
 # --- Experiment Directory ---
 EXPERIMENT_DIR="${PROJECT_ROOT}/experiments/pretraining/${EXPERIMENT_NAME}"
-RUN_SCRIPT_NAME="recipe.py"
+RUN_SCRIPT_NAME="recipe_nemotron_3_nano.py"
 
 # --- Feature Toggles ---
 ENABLE_NCCL_TESTS=true
