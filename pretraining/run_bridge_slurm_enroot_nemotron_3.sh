@@ -160,7 +160,7 @@ srun --mpi=pmix_v3 \
         --rdzv_backend=c10d \
         --rdzv_endpoint=${MASTER_ADDR}:${MASTER_PORT} \
         ${RUN_SCRIPT}" \
-    || echo "Training failed, check logs"
+    || { echo "Training failed, check logs"; exit 1; }
 
 echo "=========================================="
 echo "Job completed at: $(date)"
