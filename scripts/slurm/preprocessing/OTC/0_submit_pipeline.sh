@@ -6,20 +6,29 @@ SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # Define pipeline base directories once and pass them to all jobs.
 # INPUT_DIR: folder that contains raw jsonl files.
 # OUTPUT_DIR: folder where preprocessing artifacts will be written.
-PIPELINE_INPUT_DIR="/data/octopus/p_gptx/rrutmann/data/soofi/test_preprocessing/sample_data"
-PIPELINE_OUTPUT_DIR="/data/octopus/p_gptx/rrutmann/data/soofi/test_preprocessing/output"
-PIPELINE_LOG_DIR="/data/octopus/p_gptx/rrutmann/data/soofi/test_preprocessing/logs" # 
-PIPELINE_NODELIST="" # e.g. "node[01-10]" or "nodeA,nodeB,nodeC"; leave empty for no restriction
+PIPELINE_INPUT_DIR="/data/horse/ws/s6690609-gptx_traindata/s6690609-gptx_traindata-1744239642/soofi/raw_data"
+PIPELINE_OUTPUT_DIR="/data/horse/ws/s6690609-gptx_traindata/s6690609-gptx_traindata-1744239642/soofi/preprocessed"
+PIPELINE_LOG_DIR="/data/horse/ws/s6690609-gptx_traindata/s6690609-gptx_traindata-1744239642/soofi/preprocessed/logs"
+# PIPELINE_INPUT_DIR="/data/octopus/p_gptx/rrutmann/data/soofi/test_preprocessing/sample_data"
+# PIPELINE_OUTPUT_DIR="/data/octopus/p_gptx/rrutmann/data/soofi/test_preprocessing/sample_data_preprocessed"
+# PIPELINE_LOG_DIR="/data/octopus/p_gptx/rrutmann/data/soofi/test_preprocessing/sample_data_preprocessed/logs"
+PIPELINE_NODELIST=""
 PIPELINE_CONTAINER_RUNTIME="singularity"  # allowed: apptainer | singularity
 CONTAINER_IMAGE="/data/octopus/p_gptx/rrutmann/container/nemo_25_09_nccl_2_29_2-1.sif"
-SOOFI_TRAINING_DIR="/data/octopus/p_gptx/rrutmann/projects/Modalities/SoofiTraining" # host path to SoofiTraining repo, will be bind-mounted into container at /opt/SoofiTraining
-FILES_PER_JOB=16 # number of files each array job should process; is used in 3_chunking_soofi.sbatch for parallelization
-NUM_CHUNKS=16
+SOOFI_TRAINING_DIR="/data/octopus/p_gptx/rrutmann/projects/Modalities/SoofiTraining"
+FILES_PER_JOB=9123
+SHUFFLE_FILES_PER_JOB=100 # 1000
+NUM_CHUNKS=300 # 600
 CLEAN_INTERMEDIATE=0  # 1 => remove intermediates when safe, 0 => keep intermediates for debugging
 mkdir -p "$PIPELINE_LOG_DIR"
 
 if ! [[ "$FILES_PER_JOB" =~ ^[1-9][0-9]*$ ]]; then
   echo "ERROR: FILES_PER_JOB must be a positive integer (got: $FILES_PER_JOB)" >&2
+  exit 1
+fi
+
+if ! [[ "$SHUFFLE_FILES_PER_JOB" =~ ^[1-9][0-9]*$ ]]; then
+  echo "ERROR: SHUFFLE_FILES_PER_JOB must be a positive integer (got: $SHUFFLE_FILES_PER_JOB)" >&2
   exit 1
 fi
 
@@ -50,7 +59,7 @@ CHUNK_ARRAY_SPEC="0-${CHUNK_ARRAY_MAX}"
 NUM_CHUNKS_ARRAY_SPEC="0-$((NUM_CHUNKS - 1))"
 NUM_CHUNKS_ARRAY_SPEC_ONE_BASED="1-${NUM_CHUNKS}"
 
-COMMON_EXPORTS="ALL,PIPELINE_INPUT_DIR=${PIPELINE_INPUT_DIR},PIPELINE_OUTPUT_DIR=${PIPELINE_OUTPUT_DIR},PIPELINE_LOG_DIR=${PIPELINE_LOG_DIR},PIPELINE_SCRIPTS_DIR=${SCRIPTS_DIR},PIPELINE_NODELIST=${PIPELINE_NODELIST},PIPELINE_CONTAINER_RUNTIME=${PIPELINE_CONTAINER_RUNTIME},CONTAINER_IMAGE=${CONTAINER_IMAGE},SOOFI_TRAINING_DIR=${SOOFI_TRAINING_DIR},CLEAN_INTERMEDIATE=${CLEAN_INTERMEDIATE},FILES_PER_JOB=${FILES_PER_JOB},NUM_CHUNKS=${NUM_CHUNKS},TOTAL_FILES=${TOTAL_FILES}"
+COMMON_EXPORTS="ALL,PIPELINE_INPUT_DIR=${PIPELINE_INPUT_DIR},PIPELINE_OUTPUT_DIR=${PIPELINE_OUTPUT_DIR},PIPELINE_LOG_DIR=${PIPELINE_LOG_DIR},PIPELINE_SCRIPTS_DIR=${SCRIPTS_DIR},PIPELINE_NODELIST=${PIPELINE_NODELIST},PIPELINE_CONTAINER_RUNTIME=${PIPELINE_CONTAINER_RUNTIME},CONTAINER_IMAGE=${CONTAINER_IMAGE},SOOFI_TRAINING_DIR=${SOOFI_TRAINING_DIR},CLEAN_INTERMEDIATE=${CLEAN_INTERMEDIATE},FILES_PER_JOB=${FILES_PER_JOB},SHUFFLE_FILES_PER_JOB=${SHUFFLE_FILES_PER_JOB},NUM_CHUNKS=${NUM_CHUNKS},TOTAL_FILES=${TOTAL_FILES}"
 
 submit() {
   local dep="${1:-}"
@@ -123,6 +132,7 @@ echo "CONTAINER_RUNTIME:   $PIPELINE_CONTAINER_RUNTIME"
 echo "CONTAINER_IMAGE:     $CONTAINER_IMAGE"
 echo "SOOFI_TRAINING_DIR:  $SOOFI_TRAINING_DIR"
 echo "FILES_PER_JOB:       $FILES_PER_JOB"
+echo "SHUFFLE_FILES_PER_JOB: $SHUFFLE_FILES_PER_JOB"
 echo "NUM_CHUNKS:          $NUM_CHUNKS"
 echo "TOTAL_FILES:         $TOTAL_FILES"
 echo "STEP3_ARRAY:         $CHUNK_ARRAY_SPEC"

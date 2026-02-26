@@ -15,6 +15,7 @@ SOOFI_TRAINING_DIR="${SOOFI_TRAINING_DIR:?SOOFI_TRAINING_DIR is not set}"
 
 MIN_MEM_GB=1       # minimum memory to request per job
 OVERHEAD_GB=20     # fixed overhead
+SHUFFLE_FILES_PER_JOB="${SHUFFLE_FILES_PER_JOB:-5}"  # files handled by one shuffling job
 
 # If set to 1, this script will wait until all submitted jobs have finished (any status).
 WAIT_FOR_CHILDREN="${WAIT_FOR_CHILDREN:-1}"
@@ -32,15 +33,23 @@ if [[ ! -f "$FILE_LIST" ]]; then
   exit 1
 fi
 
+if ! [[ "$SHUFFLE_FILES_PER_JOB" =~ ^[1-9][0-9]*$ ]]; then
+  echo "ERROR: SHUFFLE_FILES_PER_JOB must be a positive integer (got: $SHUFFLE_FILES_PER_JOB)" >&2
+  exit 1
+fi
+
 GIB=1000000000 # 1 gigabyte = 1000^3 bytes
 
 jobids=()
+
+# Collect valid file-list line indices and each file's rounded GiB size.
+line_indices=()
+size_gib_by_index=()
 
 line_no=0
 while IFS= read -r filepath || [[ -n "$filepath" ]]; do
   line_no=$((line_no + 1))
 
-  # skip empty lines
   [[ -z "$filepath" ]] && continue
 
   if [[ "$filepath" = /* ]]; then
@@ -57,26 +66,61 @@ while IFS= read -r filepath || [[ -n "$filepath" ]]; do
   size_bytes=$(stat -c '%s' "$input_path")
   size_gib=$(( (size_bytes + GIB - 1) / GIB ))  # ceil(size_bytes / GiB)
 
-  mem_gb=$(( size_gib + OVERHEAD_GB ))
+  line_indices+=("$line_no")
+  size_gib_by_index+=("$size_gib")
+done < "$FILE_LIST"
+
+total_valid="${#line_indices[@]}"
+if [[ "$total_valid" -eq 0 ]]; then
+  echo "No valid input files found to submit."
+  exit 0
+fi
+
+echo "Preparing shuffling submissions: total_valid_files=$total_valid shuffle_files_per_job=$SHUFFLE_FILES_PER_JOB"
+
+nodelist_args=()
+if [[ -n "$NODELIST" ]]; then
+  nodelist_args+=(--nodelist="$NODELIST")
+fi
+
+batch_idx=0
+for ((start=0; start<total_valid; start+=SHUFFLE_FILES_PER_JOB)); do
+  end=$(( start + SHUFFLE_FILES_PER_JOB ))
+  if (( end > total_valid )); then
+    end=$total_valid
+  fi
+
+  max_size_gib=0
+  indices_csv=""
+  for ((i=start; i<end; i++)); do
+    current_size="${size_gib_by_index[$i]}"
+    if (( current_size > max_size_gib )); then
+      max_size_gib=$current_size
+    fi
+
+    if [[ -z "$indices_csv" ]]; then
+      indices_csv="${line_indices[$i]}"
+    else
+      indices_csv+=",${line_indices[$i]}"
+    fi
+  done
+
+  mem_gb=$(( max_size_gib + OVERHEAD_GB ))
   (( mem_gb < MIN_MEM_GB )) && mem_gb=$MIN_MEM_GB
 
-  echo "Submitting line=$line_no file=$input_path size=${size_gib}GiB mem=${mem_gb}G"
-
-  nodelist_args=()
-  if [[ -n "$NODELIST" ]]; then
-    nodelist_args+=(--nodelist="$NODELIST")
-  fi
+  batch_idx=$((batch_idx + 1))
+  echo "Submitting batch=$batch_idx lines=${indices_csv} max_file=${max_size_gib}GiB mem=${mem_gb}G"
 
   jid="$(sbatch --parsable \
     --mem="${mem_gb}G" \
     --output="${LOG_DIR}/2_shuffling_%j.out" \
     --error="${LOG_DIR}/2_shuffling_%j.err" \
     "${nodelist_args[@]}" \
-    --export=ALL,PIPELINE_INPUT_DIR="${PIPELINE_INPUT_DIR}",PIPELINE_OUTPUT_DIR="${PIPELINE_OUTPUT_DIR}",PIPELINE_LOG_DIR="${PIPELINE_LOG_DIR}",PIPELINE_NODELIST="${PIPELINE_NODELIST:-}",PIPELINE_CONTAINER_RUNTIME="${CONTAINER_RUNTIME}",CONTAINER_IMAGE="${CONTAINER_IMAGE}",SOOFI_TRAINING_DIR="${SOOFI_TRAINING_DIR}",LINE_INDEX="${line_no}" \
-    "$SBATCH_SCRIPT")"
+    --export=PIPELINE_INPUT_DIR="${PIPELINE_INPUT_DIR}",PIPELINE_OUTPUT_DIR="${PIPELINE_OUTPUT_DIR}",PIPELINE_LOG_DIR="${PIPELINE_LOG_DIR}",PIPELINE_NODELIST="${PIPELINE_NODELIST:-}",PIPELINE_CONTAINER_RUNTIME="${CONTAINER_RUNTIME}",CONTAINER_IMAGE="${CONTAINER_IMAGE}",SOOFI_TRAINING_DIR="${SOOFI_TRAINING_DIR}" \
+    "$SBATCH_SCRIPT" "$indices_csv")"
 
   jobids+=("$jid")
-done < "$FILE_LIST"
+done
 
 if [[ "${#jobids[@]}" -eq 0 ]]; then
   echo "No jobs submitted."

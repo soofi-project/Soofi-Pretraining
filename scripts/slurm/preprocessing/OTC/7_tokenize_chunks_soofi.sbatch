@@ -1,9 +1,9 @@
 #!/bin/bash
 #SBATCH --nodes=1
 #SBATCH --tasks-per-node=1
-#SBATCH --cpus-per-task=12
-#SBATCH --time=16:00:00
-#SBATCH --mem=10G
+#SBATCH --cpus-per-task=8
+#SBATCH --time=168:00:00
+#SBATCH --mem=100G
 #SBATCH --output=/home/richard.rutmann/logs/soofi_preprocessing/7_tokenize_chunks_%j.out
 #SBATCH --error=/home/richard.rutmann/logs/soofi_preprocessing/7_tokenize_chunks_%j.err
 #SBATCH --array=0-19
@@ -18,7 +18,7 @@ if [[ "$CONTAINER_RUNTIME" != "apptainer" && "$CONTAINER_RUNTIME" != "singularit
   exit 1
 fi
 HF_TOKEN_FILE="${HOME}/.config/huggingface/token" # Optional: Read HF token from a protected file (do NOT hardcode into the script).
-HF_CACHE_DIR="/data/cache/hf_cache" # Put HF caches somewhere writable and shared
+HF_CACHE_DIR="/data/octopus/p_gptx/rrutmann/cache/hf_cache" # Put HF caches somewhere writable and shared
 OUTPUT_BASE="${PIPELINE_OUTPUT_DIR:?PIPELINE_OUTPUT_DIR is not set}"
 
 # Paths inside the container:
@@ -60,10 +60,10 @@ srun "$CONTAINER_RUNTIME" exec \
   bash -lc "
     /opt/venv/bin/python3 /opt/megatron-lm/tools/preprocess_data.py \
         --input ${ROOT_DIR}/chunk_${SLURM_ARRAY_TASK_ID}.jsonl \
-        --output-prefix ${OUTPUT_DIR}/chunk_${SLURM_ARRAY_TASK_ID}\
+        --output-prefix ${OUTPUT_DIR}/chunk_${SLURM_ARRAY_TASK_ID} \
         --tokenizer-type HuggingFaceTokenizer \
         --tokenizer-model nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16 \
-        --log-interval 100 \
+        --log-interval 10000 \
         --workers ${SLURM_CPUS_PER_TASK} \
         --append-eod
   "

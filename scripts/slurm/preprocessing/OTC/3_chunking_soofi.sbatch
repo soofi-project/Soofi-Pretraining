@@ -1,10 +1,10 @@
 #!/bin/bash
 #SBATCH --nodes=1
 #SBATCH --tasks-per-node=1
-#SBATCH --cpus-per-task=8
-#SBATCH --time=12:00:00
-#SBATCH --output=/home/richard.rutmann/logs/soofi_preprocessing/3a_chunking_round_robin_1_fpj_%j.out
-#SBATCH --error=/home/richard.rutmann/logs/soofi_preprocessing/3a_chunking_round_robin_1_fpj_%j.err
+#SBATCH --cpus-per-task=1
+#SBATCH --time=168:00:00
+#SBATCH --output=/data/horse/ws/s6690609-gptx_traindata/s6690609-gptx_traindata-1744239642/soofi/preprocessed/logs/3_chunking_soofi_%j.out
+#SBATCH --error=/data/horse/ws/s6690609-gptx_traindata/s6690609-gptx_traindata-1744239642/soofi/preprocessed/logs/3_chunking_soofi_%j.err
 #SBATCH --mem=10G
 ## Array config: set the upper bound to (num_files/FILES_PER_JOB)-1
 #SBATCH --array=0-30

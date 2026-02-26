@@ -2,8 +2,8 @@
 #SBATCH --nodes=1
 #SBATCH --tasks-per-node=1
 #SBATCH --cpus-per-task=1
-#SBATCH --time=05:00:00
-#SBATCH --mem=220G
+#SBATCH --time=168:00:00
+#SBATCH --mem=450G
 #SBATCH --output=/home/richard.rutmann/logs/soofi_preprocessing/6_shuffling_%j.out
 #SBATCH --error=/home/richard.rutmann/logs/soofi_preprocessing/6_shuffling_%j.err
 #SBATCH --array=1-20  # array range should match the number of chunks used in chunking step

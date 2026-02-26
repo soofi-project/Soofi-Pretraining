@@ -2,7 +2,7 @@
 #SBATCH --nodes=1
 #SBATCH --tasks-per-node=1
 #SBATCH --cpus-per-task=1
-#SBATCH --time=12:00:00
+#SBATCH --time=168:00:00
 #SBATCH --output=/home/richard.rutmann/logs/soofi_preprocessing/4_merge_chunk_arrays_%j.out
 #SBATCH --error=/home/richard.rutmann/logs/soofi_preprocessing/4_merge_chunk_arrays_%j.err
 #SBATCH --mem=10G
