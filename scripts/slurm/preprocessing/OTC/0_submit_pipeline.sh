@@ -1,11 +1,66 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Pipeline submitter for the OTC preprocessing workflow.
+#
+# Usage:
+#   bash 0_submit_pipeline.sh
+#
+# This script submits a dependency chain of Slurm jobs for:
+#   1) file list creation
+#   2) per-file shuffling submission + wait
+#   3) chunking (array)
+#   4) merging chunk arrays (array)
+#   5) chunk file list creation
+#   6) chunk shuffling (array)
+#   7) tokenization (array)
+#
+# =========================
+# User-configurable variables
+# =========================
+# PIPELINE_INPUT_DIR
+#   Absolute path containing input *.jsonl files.
+#
+# PIPELINE_OUTPUT_DIR
+#   Absolute path where all preprocessing artifacts are written.
+#
+# PIPELINE_LOG_DIR
+#   Absolute path for Slurm stdout/stderr logs from all submitted jobs.
+#
+# PIPELINE_NODELIST
+#   Optional Slurm nodelist constraint. Leave empty ("") to let Slurm decide.
+#   Example: "nodeA,nodeB" or "gpu-[01-04]" depending on cluster config.
+#
+# PIPELINE_CONTAINER_RUNTIME
+#   Container launcher to use inside downstream sbatch scripts.
+#   Allowed values: "apptainer" or "singularity".
+#
+# CONTAINER_IMAGE
+#   Absolute path to the container image (.sif) used by preprocessing jobs.
+#
+# SOOFI_TRAINING_DIR
+#   Absolute path to the SoofiTraining repository/project root on cluster nodes.
+#
+# FILES_PER_JOB
+#   Number of input files processed by each task in step 3 (chunking array).
+#   Must be a positive integer.
+#
+# SHUFFLE_FILES_PER_JOB
+#   Number of files grouped per shuffle job in step 2.
+#   Must be a positive integer.
+#
+# NUM_CHUNKS
+#   Number of output chunk groups used by merge/shuffle/tokenize steps.
+#   Must be a positive integer.
+#
+# CLEAN_INTERMEDIATE
+#   Controls intermediate artifact cleanup after successful dependent steps:
+#     1 = enable cleanup jobs
+#     0 = keep intermediates (recommended for debugging)
+#
 SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # Define pipeline base directories once and pass them to all jobs.
-# INPUT_DIR: folder that contains raw jsonl files.
-# OUTPUT_DIR: folder where preprocessing artifacts will be written.
 PIPELINE_INPUT_DIR="/data/horse/ws/s6690609-gptx_traindata/s6690609-gptx_traindata-1744239642/soofi/raw_data"
 PIPELINE_OUTPUT_DIR="/data/horse/ws/s6690609-gptx_traindata/s6690609-gptx_traindata-1744239642/soofi/preprocessed"
 PIPELINE_LOG_DIR="/data/horse/ws/s6690609-gptx_traindata/s6690609-gptx_traindata-1744239642/soofi/preprocessed/logs"
