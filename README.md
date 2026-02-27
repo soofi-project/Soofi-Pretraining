@@ -17,17 +17,17 @@ This repository contains all the scripts and documentation to train a 70B-100B o
 **Recommended: NVIDIA NeMo Container**
 We strongly suggest using NVIDIA's pre-configured containers, which include optimized versions of `megatron-lm`, `megatron-bridge`, and all necessary CUDA dependencies.
 
-*   **Container Link:** [NVIDIA NeMo (NGC)](https://catalog.ngc.nvidia.com/orgs/nvidia/containers/nemo?version=25.09.nemotron_nano_v2_vl)
+*   **Container Link:** [NVIDIA NeMo (NGC)](https://catalog.ngc.nvidia.com/orgs/nvidia/containers/nemo?version=26.02)
 *   **Pull Command:**
     ```bash
-    docker pull nvcr.io/nvidia/nemo:25.09.nemotron_nano_v2_vl
+    docker pull nvcr.io/nvidia/nemo:26.02
     ```
 
 **Singularity / Apptainer Setup**
 For HPC environments where Docker is not available, you can pull the image as a `.sif` file:
 
 ```bash
-apptainer pull nemo_25_11.sif docker://nvcr.io/nvidia/nemo:25.11.nemotron_3_nano
+apptainer pull nemo_26_02.sif docker://nvcr.io/nvidia/nemo:26.02
 ```
 
 **VS Code Dev Container Setup**
