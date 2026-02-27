@@ -36,7 +36,7 @@ For a seamless development experience in VS Code, you can use the following `.de
 ```json
 {
     "name": "NeMo Dev",
-    "image": "nvcr.io/nvidia/nemo:25.11.nemotron_3_nano",
+    "image": "nvcr.io/nvidia/nemo:26.02",
     "runArgs": [
         "--network", "host",
         "--gpus", "all",
@@ -94,4 +94,4 @@ Checkpoints are saved to the directory specified in the training recipe.
 *   If this directory contains a checkpoint, training will **automatically resume** from the last step.
 *   To restart from scratch, clear the directory or provide a new path.
 
-## Evaluation
+##  
