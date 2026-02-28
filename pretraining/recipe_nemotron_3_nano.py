@@ -76,12 +76,8 @@ def main() -> None:
     config.checkpoint.save_interval = 100
 
     # === Dataset ===
-    # option 1 - glob pattern:
-    datadir = "todo"
+    datadir = "/data/otc-prod-bucket/preprocessing/preprocessed/Nemotron-CC/tokenized/megatron"
     datasets = list(map(lambda x: x[:-4], glob(f"{datadir}/*.bin")))
-    # option 2 - explicit path(s):
-    dataset_path = "/data/fineweb_100B/tokenized/train_text_document"  # TODO: update with actual path
-    datasets = [dataset_path]
     config.dataset.blend = [datasets, None]
 
     # === Resilience Configuration ===
