@@ -71,14 +71,24 @@ export NCCL_ASYNC_ERROR_HANDLING=1
 export NCCL_DEBUG=INFO
 export NCCL_DEBUG_SUBSYS=INIT,ENV,GRAPH
 
-
 # NeMo environment variables
-export CUDA_DEVICE_MAX_CONNECTIONS=1
 export HF_DATASETS_OFFLINE=1
 export TRANSFORMERS_OFFLINE=1
 export HF_HUB_OFFLINE=1
 export WANDB_MODE=offline
 export UB_SKIPMC=0
+
+# environment variables for telekom cluster (from Nvidia) 
+export TORCH_NCCL_AVOID_RECORD_STREAMS=1
+export TOKENIZERS_PARALLELISM=False
+export NCCL_NVLS_ENABLE=0
+export TORCH_NCCL_HIGH_PRIORITY=1
+export CUDA_DEVICE_MAX_CONNECTIONS=32 #(up from 1 if deepep/hybridep are used, else 8)
+export NVTE_FWD_LAYERNORM_SM_MARGIN=20
+export NVTE_BWD_LAYERNORM_SM_MARGIN=20
+export NVLINK_DOMAIN_SIZE=8
+export USE_MNNVL=0
+export NUM_OF_HYBRID_EP_RANKS_PER_NVLINK_DOMAIN=8
 
 # ============================================================================
 # NCCL TESTS (inside Enroot container)
