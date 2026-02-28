@@ -28,28 +28,32 @@ def main() -> None:
         expert_tensor_parallelism=1, # default
         expert_model_parallelism=8, # default 8
     )
-    # With config.model.seq_length=8192;
-    # 8192 * 3072 = 25,165,824 tokens/step
-    config.train.global_batch_size = 3072
-    # 3T tokens in training dataset
-    # 3,000,000,000,000 / 25,178,112 ≈ 119,152
-    config.train.train_iters = 119_152
     # TODO set to reasonable value on B200
     config.train.micro_batch_size = 1
 
+    config.train.global_batch_size = 3072
+    # With config.model.seq_length=8192;
+    # 8192 * 3072 = 25,165,824 tokens/step
+
+    # 3T tokens in training dataset
+    # 3,000,000,000,000 / 25,178,112 ≈ 119,152
+    config.train.train_iters = 119_152
+
     # === LR Schedule ===
-    # Paper (arXiv:2512.20848): warmup 8.4B tokens → stable 80% → decay 20% to 1e-5
-    # lr_warmup_iters=333 already matches (333 * 3072 * 8192 ≈ 8.4B tokens at full GBS/seqlen)
-    # Decay phase = 20% of default train_iters (39735) ≈ 7947 iters
-    config.scheduler.lr_decay_style = "WSD"
-    config.scheduler.lr_wsd_decay_style = (
-        "cosine"  # paper unspecified; cosine is smooth
-    )
-    # TODO set correct values once actual token count is known
-    config.scheduler.lr_warmup_iters = 160  # ~2% of training
-    config.scheduler.lr_wsd_decay_iters = 7947
-    config.optimizer.lr = 1e-3  # paper: max LR
-    config.optimizer.min_lr = 1e-5  # paper: min LR
+    # Paper (arXiv:2512.20848): Trained on 25T tokens.
+    # warmup 8B tokens → stable 80% at 1e-3 → decay 20% to 1e-5 
+    config.scheduler.lr_decay_style = "WSD" # default in bridge is "cosine" 
+    # 8B / 25T = 8e9 / 25e12 = 0.00032 of training tokens
+    # warmup tokens for 3T: 0.00032 * 3T = 0.00032 * 3e12 = 9.6e8
+    # warmup iters: 9.6e8 / 25,178,112 ≈ 38.13 → 38
+    config.scheduler.lr_warmup_iters = 38
+    # WSD decay length: last 20% of training
+    # 0.2 * 119,152 = 23,830.4 → 23,830
+    config.scheduler.lr_wsd_decay_iters = 23_830
+
+    # See paper (arXiv:2512.20848) Sec 2.4. Hyperparameters
+    config.optimizer.lr = 1e-3  # default in bridge is 1.6e-3
+    config.optimizer.min_lr = 1e-5  # default in bridge is 1.6e-5
 
     # === Logging ===
     config.logger = LoggerConfig(
