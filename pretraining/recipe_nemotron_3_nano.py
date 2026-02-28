@@ -22,9 +22,15 @@ def main() -> None:
 
     # Disable DeepEP for Leonardo testing
     config = nemotron_3_nano_pretrain_config(
-        enable_deepep=True,  # TODO Test if it actually works on B200
+        tensor_model_parallel_size=2, # default 4
+        pipeline_model_parallel_size=1,
+        context_parallelism=1, # default 
+        enable_deepep=False, # default True
+        expert_tensor_parallelism=1, # default
+        expert_model_parallelism=2, # default 8
     )
-
+    # With config.model.seq_length=8192;
+    # 8192 * 3072 = 25,165,824 tokens/step
     config.train.global_batch_size = 3072
     # TODO set correct values once actual token count is known
     config.train.train_iters = 7944
