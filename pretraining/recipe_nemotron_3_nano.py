@@ -32,8 +32,9 @@ def main() -> None:
     # With config.model.seq_length=8192;
     # 8192 * 3072 = 25,165,824 tokens/step
     config.train.global_batch_size = 3072
-    # TODO set correct values once actual token count is known
-    config.train.train_iters = 7944
+    # 3T tokens in training dataset
+    # 3,000,000,000,000 / 25,178,112 ≈ 119,152
+    config.train.train_iters = 119_152
     # TODO set to reasonable value on B200
     config.train.micro_batch_size = 1
 
