@@ -20,12 +20,11 @@ from megatron.bridge.training.pretrain import pretrain
 def main() -> None:
     experiment_dir = "/results"
 
-    # Disable DeepEP for Leonardo testing
     config = nemotron_3_nano_pretrain_config(
         tensor_model_parallel_size=4, # default 4
         pipeline_model_parallel_size=1,
         context_parallelism=1, # default 
-        enable_deepep=False, # default True
+        enable_deepep=True, # default True
         expert_tensor_parallelism=1, # default
         expert_model_parallelism=8, # default 8
     )
