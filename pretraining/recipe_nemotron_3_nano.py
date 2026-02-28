@@ -59,10 +59,13 @@ def main() -> None:
     config.logger = LoggerConfig(
         log_interval=10,
         log_progress=True,
+        log_throughput=True,
+        log_params_norm=True,
         tensorboard_dir=f"{experiment_dir}/logs/tensorboard",
         log_throughput_to_tensorboard=True,
+        wandb_entity="modalities",
         wandb_project="pretrain-nemotron-3",
-        wandb_exp_name="nemotron_3_nano-pretrain",
+        wandb_exp_name="nemotron-3-nano-pretrain",
         wandb_save_dir=f"{experiment_dir}/logs",
     )
 
