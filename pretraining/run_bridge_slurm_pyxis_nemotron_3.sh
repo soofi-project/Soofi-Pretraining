@@ -23,7 +23,6 @@ set -eux
 # NOTE CHANGE BELOW NEEDED FOR YOUR SYSTEM !!!
 # ============================================================================
 
-cd "$(dirname "$0")"
 RUN_SCRIPT="recipe_nemotron_3_nano.py"
 RESULTS_DIR_ON_HOST=/data/results/nemotron-3-nano_on_3t_tokens
 HF_HOME_ON_HOST=/data/cache/hf_home
@@ -39,7 +38,7 @@ ENABLE_NCCL_TESTS=true        # Set to false to skip NCCL performance tests
 # NOTE CHANGE ABOVE NEEDED FOR YOUR SYSTEM !!!
 # ============================================================================
 
-EXPERIMENT_DIR="/results/nemotron-3-nano-3T-train-${SLURM_JOB_ID}"
+EXPERIMENT_DIR="${RESULTS_DIR_ON_HOST}/nemotron-3-nano-3T-train-${SLURM_JOB_ID}"
 
 mkdir -p "${EXPERIMENT_DIR}/checkpoints"
 mkdir -p "${EXPERIMENT_DIR}/logs"
@@ -90,6 +89,7 @@ if [ "$ENABLE_NCCL_TESTS" = true ]; then
     echo "Starting NCCL Tests (Pyxis)"
     echo "=========================================="
 
+    # TEST_NAME="all_reduce_perf"
     TEST_NAME="all_reduce_perf_mpi"
     TEST_CMD="/workspace/microbenchmarks/nccl_tests/${TEST_NAME}"
     TEST_ARGS="-b 8 -e 8G -f 2 -g 1 -d float"
@@ -103,10 +103,8 @@ if [ "$ENABLE_NCCL_TESTS" = true ]; then
     srun --time=$NCCL_TESTS_CONTAINER_TIME_LIMIT \
         --output="${NCCL_TEST_OUT_LOG_FILE_PATH}" \
         --error="${NCCL_TEST_ERR_LOG_FILE_PATH}" \
-        --mpi=pmix_v3 \
-        --cpu-bind=cores \
+        --mpi=pmix \
         --container-image=${NCCL_CONTAINER_IMAGE} \
-        --container-mounts=${RESULTS_DIR_ON_HOST}:/results \
         ${TEST_CMD} ${TEST_ARGS}
 
     echo "✅ COMPLETED NCCL Container TEST ${TEST_NAME}"
@@ -124,16 +122,17 @@ MASTER_ADDR=$(scontrol show hostnames "$SLURM_JOB_NODELIST" | head -n 1)
 MASTER_PORT=$(( 15000 + SLURM_JOB_ID % 20000 ))
 WORLD_SIZE=$(( SLURM_NNODES * SLURM_NTASKS_PER_NODE ))
 
-HF_HOME="/hf_home"
+export HF_HOME="/hf_home"
+export FLASHINFER_WORKSPACE_DIR=/tmp/flashinfer
+export XDG_CACHE_HOME=/tmp/cache
 
-srun --mpi=pmix_v3 \
+srun --mpi=pmix \
     --ntasks=$SLURM_JOB_NUM_NODES \
     --ntasks-per-node=1 \
-    --cpu-bind=none \
-    --output="$EXPERIMENT_DIR/slurm-srun-%j.out" \
-    --error="$EXPERIMENT_DIR/slurm-srun-%j.err" \
+    --output="$EXPERIMENT_DIR/logs/slurm-srun-%j.out" \
+    --error="$EXPERIMENT_DIR/logs/slurm-srun-%j.err" \
     --container-image=${NEMO_CONTAINER_IMAGE} \
-    --container-mounts=${RESULTS_DIR_ON_HOST}:/results,${HF_HOME_ON_HOST}:/hf_home,${DATA_DIR_ON_HOST}:/data \
+    --container-mounts=${EXPERIMENT_DIR}:/results,${HF_HOME_ON_HOST}:/hf_home,${DATA_DIR_ON_HOST}:/data \
     bash -lc "cd /results && \
       torchrun \
         --nproc_per_node=${SLURM_NTASKS_PER_NODE} \
