@@ -1,5 +1,5 @@
 # 1. Build the Docker image
-#   docker build -t nemo-custom:modalities -f DockerfileForEnrootWithModalities .
+#   docker build --rm -t nemo-custom:modalities -f DockerfileForEnrootWithModalities .
 # 2. Import into enroot
 #   enroot import dockerd://nemo-custom:modalities
 # Beforehand, remove old enroot image if needed
@@ -30,9 +30,25 @@
 #     nemo-custom+modalities \
 #     bash
 
-FROM nemo-custom:latest
+FROM nvcr.io/nvidia/nemo:25.11.nemotron_3_nano
 
 RUN cd /opt && git clone https://github.com/Modalities/modalities.git && \
     cd modalities && \
     git switch uv_support_for_different_cuda_versions && \
     uv sync --extra cu130
+
+# ---- Create some directories as potential mount points for data and outputs ----
+
+# Add additional directories to an existing container via
+#   enroot start --rw nemo-custom bash -lc 'mkdir -p /more_data'
+
+RUN mkdir -p /data && \
+    mkdir -p /output && \
+    mkdir -p /scripts && \
+    mkdir -p /results && \
+    mkdir -p /logs && \
+    mkdir -p /checkpoints && \
+    mkdir -p /config && \
+    mkdir -p /cache/hf_cache && \
+    mkdir -p /cache/data && \
+    mkdir -p /workspace/SoofiTraining
