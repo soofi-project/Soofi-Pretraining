@@ -16,8 +16,6 @@
 #SBATCH --output=%x-%j.out.log
 #SBATCH --error=%x-%j.err.log
 #SBATCH --exclusive
-#SBATCH --container-image=/data/enroot/images/nemo-26.02.sqsh
-#SBATCH --container-mounts=/data/results/nemotron-3-nano_on_3t_tokens:/results,/data/otc-prod-bucket/preprocessing/preprocessed/Nemotron-CC/tokenized/megatron:/data,/data/cache/hf_home:/hf_home,/path/to/SoofiTraining:/workspace/SoofiTraining:ro
 
 set -eux
 
@@ -25,12 +23,13 @@ set -eux
 # NOTE CHANGE BELOW NEEDED FOR YOUR SYSTEM !!!
 # ============================================================================
 
-RUN_SCRIPT="/workspace/SoofiTraining/pretraining/recipe_nemotron_3_nano.py"
-RESULTS_DIR_ON_HOST=/data/results/nemotron-3-nano_on_3t_tokens  # Must match mount
+cd "$(dirname "$0")"
+RUN_SCRIPT="recipe_nemotron_3_nano.py"
+RESULTS_DIR_ON_HOST=/data/results/nemotron-3-nano_on_3t_tokens
+HF_HOME_ON_HOST=/data/cache/hf_home
+DATA_DIR_ON_HOST=/data/otc-prod-bucket/preprocessing/preprocessed/Nemotron-CC/tokenized/megatron
 
-HF_HOME="/hf_home"
-
-# NCCL tests container (Pyxis override)
+NEMO_CONTAINER_IMAGE="/data/enroot/images/nemo-26.02.sqsh"
 NCCL_CONTAINER_IMAGE="/data/enroot/images/hpc-benchmarks-25.09.sqsh"
 
 # --- Feature Toggles ---
@@ -125,12 +124,16 @@ MASTER_ADDR=$(scontrol show hostnames "$SLURM_JOB_NODELIST" | head -n 1)
 MASTER_PORT=$(( 15000 + SLURM_JOB_ID % 20000 ))
 WORLD_SIZE=$(( SLURM_NNODES * SLURM_NTASKS_PER_NODE ))
 
+HF_HOME="/hf_home"
+
 srun --mpi=pmix_v3 \
     --ntasks=$SLURM_JOB_NUM_NODES \
     --ntasks-per-node=1 \
     --cpu-bind=none \
     --output="$EXPERIMENT_DIR/slurm-srun-%j.out" \
     --error="$EXPERIMENT_DIR/slurm-srun-%j.err" \
+    --container-image=${NEMO_CONTAINER_IMAGE} \
+    --container-mounts=${RESULTS_DIR_ON_HOST}:/results,${HF_HOME_ON_HOST}:/hf_home,${DATA_DIR_ON_HOST}:/data \
     bash -lc "cd /results && \
       torchrun \
         --nproc_per_node=${SLURM_NTASKS_PER_NODE} \
