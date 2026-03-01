@@ -17,10 +17,9 @@
 #SBATCH --error=%x-%j.err.log
 #SBATCH --exclusive
 #SBATCH --container-image=/data/enroot/images/nemo-26.02.sqsh
-#SBATCH --container-mounts=/data/results/nemotron-3-nano_on_3t_tokens:/results,/data/otc-prod-bucket/preprocessing/preprocessed/Nemotron-CC/tokenized/megatron:/data,/data/cache/hf_home:/hf_home,/path/to/SoofiTraining:/workspace/SoofiTraining
+#SBATCH --container-mounts=/data/results/nemotron-3-nano_on_3t_tokens:/results,/data/otc-prod-bucket/preprocessing/preprocessed/Nemotron-CC/tokenized/megatron:/data,/data/cache/hf_home:/hf_home,/path/to/SoofiTraining:/workspace/SoofiTraining:ro
 
 set -eux
-module purge
 
 # ============================================================================
 # NOTE CHANGE BELOW NEEDED FOR YOUR SYSTEM !!!
