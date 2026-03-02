@@ -116,3 +116,12 @@ It might even make sense to add the proxy to `~/.bashrc`:
 export HTTP_PROXY='http://10.130.0.8:3128/'
 export HTTPS_PROXY='http://10.130.0.8:3128/'
 ```
+
+## Monitorin
+
+To forward the live monitoring from OTC to your local machine, run
+```bash
+ssh -N -L 8081:10.130.0.7:8081 your.user@soofi.l3s.de
+```
+
+Afterwards, connect in your local browser to https://localhost:8081/base-view/
