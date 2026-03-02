@@ -3,19 +3,18 @@
 ## SSH
 
 Add the following to your `~/.ssh/config` in order to connect to the GPU cloud via VS Code's Remote Explorer:
-```
-Host otc
-    HostName soofi.l3s.de
+```bash
+Host otc telekom-gpu
     User <your otc username>
     IdentityFile ~/.ssh/<add your otc key>
     IdentitiesOnly yes
- 
+
+Host otc
+    HostName soofi.l3s.de
+
 Host telekom-gpu
     HostName 10.130.0.14
-    User <your gpu cluster user>
     ProxyJump otc
-    PubkeyAuthentication no
-    PreferredAuthentications password
 ```
 
 From the GPU cloud login node you can jump to any of the compute nodes (see `sudo sinfo`) via:
