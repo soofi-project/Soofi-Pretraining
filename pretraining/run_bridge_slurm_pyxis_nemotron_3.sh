@@ -7,7 +7,7 @@
 #SBATCH --job-name=megatron-bridge-train-nemotron-3-nano
 #SBATCH --partition=all
 #SBATCH --qos=pretrain
-#SBATCH --nodes=4
+#SBATCH --nodes=64
 #SBATCH --ntasks-per-node=8
 #SBATCH --cpus-per-task=28
 #SBATCH --gpus-per-node=8
@@ -99,8 +99,8 @@ if [ "$ENABLE_NCCL_TESTS" = true ]; then
     TEST_ARGS="-b 8 -e 8G -f 2 -g 1 -d float"
 
     NCCL_TEST_LOG_FOLDER="${NCCL_TESTS_CONTAINER_EXPERIMENT_ROOT}/${NUM_RANKS}/${SLURM_JOB_ID}"
-    NCCL_TEST_OUT_LOG_FILE_PATH="${NCCL_TEST_LOG_FOLDER}/${TEST_NAME}_N${SLURM_JOB_NUM_NODES}n${NUM_RANKS}_pyxis.out"
-    NCCL_TEST_ERR_LOG_FILE_PATH="${NCCL_TEST_LOG_FOLDER}/${TEST_NAME}_N${SLURM_JOB_NUM_NODES}n${NUM_RANKS}_pyxis.err"
+    NCCL_TEST_OUT_LOG_FILE_PATH="${NCCL_TEST_LOG_FOLDER}/${TEST_NAME}_N${SLURM_JOB_NUM_NODES}n${NUM_RANKS}_pyxis.out.log"
+    NCCL_TEST_ERR_LOG_FILE_PATH="${NCCL_TEST_LOG_FOLDER}/${TEST_NAME}_N${SLURM_JOB_NUM_NODES}n${NUM_RANKS}_pyxis.err.log"
 
     mkdir -p "${NCCL_TEST_LOG_FOLDER}"
 
@@ -132,8 +132,8 @@ WORLD_SIZE=$(( SLURM_NNODES * SLURM_NTASKS_PER_NODE ))
 srun --mpi=pmix \
     --ntasks=$SLURM_JOB_NUM_NODES \
     --ntasks-per-node=1 \
-    --output="$EXPERIMENT_DIR/logs/slurm-srun-%j.out" \
-    --error="$EXPERIMENT_DIR/logs/slurm-srun-%j.err" \
+    --output="$EXPERIMENT_DIR/logs/slurm-srun-%j.out.log" \
+    --error="$EXPERIMENT_DIR/logs/slurm-srun-%j.err.log" \
     --container-image=${NEMO_CONTAINER_IMAGE} \
     --container-mounts=${EXPERIMENT_DIR}:/results,${HF_HOME_ON_HOST}:/hf_home,${DATA_DIR_ON_HOST}:${DATA_DIR_ON_HOST}:ro,${ROOT_HOME_ON_HOST}:/root,${DATA_CACHE_ON_HOST}:/cache/dataset_indices \
     bash -lc "cd /results && \
