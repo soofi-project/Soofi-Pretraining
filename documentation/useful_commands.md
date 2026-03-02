@@ -117,7 +117,7 @@ export HTTP_PROXY='http://10.130.0.8:3128/'
 export HTTPS_PROXY='http://10.130.0.8:3128/'
 ```
 
-## Monitorin
+## Monitoring
 
 To forward the live monitoring from OTC to your local machine, run
 ```bash
