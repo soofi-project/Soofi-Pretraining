@@ -70,6 +70,16 @@ sudo HTTP_PROXY='http://10.130.0.8:3128/' \
 ```
 NOTE: The `--rw` flag makes changes to the container persistent.
 
+## SLURM
+
+If a node in `sinfo` is in drain, restore it with:
+```bash
+# Detailed status of node
+sudo scontrol show node <node_name>
+# Restore node
+sudo scontrol update NodeName=<node_name> State=RESUME
+```
+
 ## Firewall & Proxy
 
 For many applications, exporting
@@ -93,9 +103,10 @@ List of applications with and without (those with `!`) sudo rights:
 sudo -l
 ```
 
-Folder creation on data (only seems to work with absolute paths):
+Under `/data` we have more `sudo` rights (might also be added to home directories). File operations like `rm` and `mkdir` work there if using absolute paths:
 ```bash
 sudo mkdir -p /data/results/my_result_dir
+sudo rm -rf /data/some/dir  # directory removal seems to only work with `f` set as
 ```
 
 Useful edits of of your `~/.bashrc` file:
