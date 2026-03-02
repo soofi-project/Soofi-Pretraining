@@ -21,15 +21,15 @@ def main() -> None:
     experiment_dir = "/results"
 
     config = nemotron_3_nano_pretrain_config(
-        tensor_model_parallel_size=4, # default 4
-        pipeline_model_parallel_size=1,
-        context_parallelism=1, # default 
-        enable_deepep=True, # default True
-        expert_tensor_parallelism=1, # default
-        expert_model_parallelism=8, # default 8
+        # tensor_model_parallel_size=4, # default 4
+        # pipeline_model_parallel_size=1,
+        # context_parallel_size=1, # default
+        enable_deepep=True,  # default True
+        # expert_tensor_parallelism=1, # default
+        # expert_model_parallelism=8, # default 8
     )
     # TODO set to reasonable value on B200
-    config.train.micro_batch_size = 1
+    config.train.micro_batch_size = 8
 
     config.train.global_batch_size = 3072
     # With config.model.seq_length=8192;
@@ -41,7 +41,7 @@ def main() -> None:
 
     # === LR Schedule ===
     # Paper (arXiv:2512.20848): Trained on 25T tokens.
-    # warmup 8B tokens → stable 80% at 1e-3 → decay 20% to 1e-5 
+    # warmup 8B tokens → stable 80% at 1e-3 → decay 20% to 1e-5
     config.scheduler.lr_decay_style = "WSD" # default in bridge is "cosine" 
     # 8B / 25T = 8e9 / 25e12 = 0.00032 of training tokens
     # warmup tokens for 3T: 0.00032 * 3T = 0.00032 * 3e12 = 9.6e8
@@ -73,12 +73,15 @@ def main() -> None:
     checkpoint_dir = f"{experiment_dir}/checkpoints"
     config.checkpoint.save = checkpoint_dir
     config.checkpoint.load = checkpoint_dir
-    config.checkpoint.save_interval = 100
+    config.checkpoint.save_interval = 5000
 
     # === Dataset ===
     datadir = "/data/otc-prod-bucket/preprocessing/preprocessed/Nemotron-CC/tokenized/megatron"
     datasets = list(map(lambda x: x[:-4], glob(f"{datadir}/*.bin")))
     config.dataset.blend = [datasets, None]
+
+    # dataset_cache_path = "/cache/dataset_indice/nemotron-3-nano_on_3T"
+    # config.dataset.path_to_cache = dataset_cache_path
 
     # === Resilience Configuration ===
     # config.inprocess_restart = InProcessRestartConfig(
