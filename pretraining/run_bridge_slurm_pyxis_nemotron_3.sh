@@ -6,13 +6,13 @@
 
 #SBATCH --job-name=megatron-bridge-train-nemotron-3-nano
 #SBATCH --partition=all
-#SBATCH --qos=small
-#SBATCH --nodes=64
+#SBATCH --qos=pretrain
+#SBATCH --nodes=4
 #SBATCH --ntasks-per-node=8
 #SBATCH --cpus-per-task=28
 #SBATCH --gpus-per-node=8
 #SBATCH --mem=0
-#SBATCH --time=01:00:00
+#SBATCH --time=24:00:00
 #SBATCH --output=%x-%j.out.log
 #SBATCH --error=%x-%j.err.log
 #SBATCH --exclusive
@@ -27,16 +27,19 @@ RUN_SCRIPT="recipe_nemotron_3_nano.py"
 RESULTS_DIR_ON_HOST=/data/results/nemotron-3-nano_on_3t_tokens
 HF_HOME_ON_HOST=/data/cache/hf_home
 DATA_DIR_ON_HOST=/data/otc-prod-bucket/preprocessing/preprocessed/Nemotron-CC/tokenized/megatron
+DATA_CACHE_ON_HOST=/data/cache/dataset_indices
+ROOT_HOME_ON_HOST=/data/cache/root_homes_for_containers/01
 
 NEMO_CONTAINER_IMAGE="/data/enroot/images/nemo-26.02.sqsh"
 NCCL_CONTAINER_IMAGE="/data/enroot/images/hpc-benchmarks-25.09.sqsh"
 
 # --- Feature Toggles ---
-ENABLE_NCCL_TESTS=true        # Set to false to skip NCCL performance tests
+ENABLE_NCCL_TESTS=false        # Set to false to skip NCCL performance tests
 
 # ============================================================================
 # NOTE CHANGE ABOVE NEEDED FOR YOUR SYSTEM !!!
 # ============================================================================
+
 
 EXPERIMENT_DIR="${RESULTS_DIR_ON_HOST}/nemotron-3-nano-3T-train-${SLURM_JOB_ID}"
 
@@ -52,21 +55,22 @@ NCCL_TESTS_CONTAINER_TIME_LIMIT="00:10:00"
 NUM_RANKS=$((SLURM_NNODES * SLURM_NTASKS_PER_NODE))
 
 # NCCL environment variables
-# export TORCH_NCCL_ASYNC_ERROR_HANDLING=0
-# export NCCL_ASYNC_ERROR_HANDLING=0
-# export NCCL_DEBUG=
-# export NCCL_DEBUG_SUBSYS=
-export TORCH_NCCL_ASYNC_ERROR_HANDLING=1
-export NCCL_ASYNC_ERROR_HANDLING=1
-export NCCL_DEBUG=INFO
-export NCCL_DEBUG_SUBSYS=INIT,ENV,GRAPH
+# export TORCH_NCCL_ASYNC_ERROR_HANDLING=1
+# export NCCL_ASYNC_ERROR_HANDLING=1
+# export NCCL_DEBUG=INFO
+# export NCCL_DEBUG_SUBSYS=INIT,ENV,GRAPH
 
 # NeMo environment variables
-export HF_DATASETS_OFFLINE=1
-export TRANSFORMERS_OFFLINE=1
-export HF_HUB_OFFLINE=1
+# export HF_DATASETS_OFFLINE=1
+# export TRANSFORMERS_OFFLINE=1
+# export HF_HUB_OFFLINE=1
 export WANDB_MODE=offline
 export UB_SKIPMC=0
+export HF_HOME="/hf_home"
+
+# Proxy setup
+export HTTP_PROXY='http://10.130.0.8:3128/'
+export HTTPS_PROXY='http://10.130.0.8:3128/'
 
 # environment variables for telekom cluster (from Nvidia)
 export TORCH_NCCL_AVOID_RECORD_STREAMS=1
@@ -106,6 +110,8 @@ if [ "$ENABLE_NCCL_TESTS" = true ]; then
         --mpi=pmix \
         --container-image=${NCCL_CONTAINER_IMAGE} \
         ${TEST_CMD} ${TEST_ARGS}
+        # --cpu-bind=cores \
+        # --container-mounts=${RESULTS_DIR_ON_HOST}:/results \
 
     echo "✅ COMPLETED NCCL Container TEST ${TEST_NAME}"
 fi
@@ -122,9 +128,6 @@ MASTER_ADDR=$(scontrol show hostnames "$SLURM_JOB_NODELIST" | head -n 1)
 MASTER_PORT=$(( 15000 + SLURM_JOB_ID % 20000 ))
 WORLD_SIZE=$(( SLURM_NNODES * SLURM_NTASKS_PER_NODE ))
 
-export HF_HOME="/hf_home"
-export FLASHINFER_WORKSPACE_DIR=/tmp/flashinfer
-export XDG_CACHE_HOME=/tmp/cache
 
 srun --mpi=pmix \
     --ntasks=$SLURM_JOB_NUM_NODES \
@@ -132,7 +135,7 @@ srun --mpi=pmix \
     --output="$EXPERIMENT_DIR/logs/slurm-srun-%j.out" \
     --error="$EXPERIMENT_DIR/logs/slurm-srun-%j.err" \
     --container-image=${NEMO_CONTAINER_IMAGE} \
-    --container-mounts=${EXPERIMENT_DIR}:/results,${HF_HOME_ON_HOST}:/hf_home,${DATA_DIR_ON_HOST}:/data \
+    --container-mounts=${EXPERIMENT_DIR}:/results,${HF_HOME_ON_HOST}:/hf_home,${DATA_DIR_ON_HOST}:${DATA_DIR_ON_HOST}:ro,${ROOT_HOME_ON_HOST}:/root,${DATA_CACHE_ON_HOST}:/cache/dataset_indices \
     bash -lc "cd /results && \
       torchrun \
         --nproc_per_node=${SLURM_NTASKS_PER_NODE} \
@@ -142,6 +145,7 @@ srun --mpi=pmix \
         --rdzv_endpoint=${MASTER_ADDR}:${MASTER_PORT} \
         ${RUN_SCRIPT}" \
     || { echo "Training failed, check logs"; exit 1; }
+    # --cpu-bind=none \
 
 echo "=========================================="
 echo "Job completed at: $(date)"
