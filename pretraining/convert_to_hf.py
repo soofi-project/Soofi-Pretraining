@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """
 Convert Megatron checkpoint to Hugging Face format using AutoBridge.
 
@@ -9,7 +10,6 @@ Usage example (run in nemo container with the same tag as used for training):
         --hf-export-base /path/to/hf/exports/llama32_1b_from_megatron
 """
 
-#!/usr/bin/env python3
 import argparse
 from pathlib import Path
 
@@ -45,6 +45,22 @@ def parse_args():
     p.add_argument(
         "--strict", action="store_true", help="Pass strict=True to export_ckpt."
     )
+    p.add_argument(
+        "--hf-upload-repo",
+        help="Optional HF Hub repo id to upload to (e.g. org/name).",
+    )
+    p.add_argument(
+        "--hf-upload-tag",
+        help=(
+            "Optional tag/version name to create in the HF repo. "
+            "Defaults to iter_<iteration> when omitted."
+        ),
+    )
+    p.add_argument(
+        "--hf-upload-private",
+        action="store_true",
+        help="Create the HF repo as private if it does not exist.",
+    )
     return p.parse_args()
 
 
@@ -78,6 +94,30 @@ def main():
     bridge.export_ckpt(str(megatron_path), str(hf_export_path), strict=args.strict)
 
     print(f"Exported to: {hf_export_path}")
+
+    if args.hf_upload_repo:
+        try:
+            from huggingface_hub import HfApi, create_repo, upload_folder
+        except ImportError as exc:
+            raise SystemExit(
+                "huggingface_hub is required for uploads. Install with: pip install huggingface_hub"
+            ) from exc
+
+        tag = args.hf_upload_tag or f"iter_{args.iteration}"
+        api = HfApi()
+        create_repo(
+            repo_id=args.hf_upload_repo,
+            private=args.hf_upload_private,
+            exist_ok=True,
+        )
+        upload_folder(
+            folder_path=str(hf_export_path),
+            repo_id=args.hf_upload_repo,
+            repo_type="model",
+            revision=tag,
+            commit_message=f"Upload checkpoint for iteration {args.iteration}",
+        )
+        print(f"Uploaded to: {args.hf_upload_repo} (revision: {tag})")
 
 
 if __name__ == "__main__":
