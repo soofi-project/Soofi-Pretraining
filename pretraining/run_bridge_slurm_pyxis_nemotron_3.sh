@@ -46,8 +46,8 @@ EXPERIMENT_DIR="${RESULTS_DIR_ON_HOST}/nemotron-3-nano-3T-train-${SLURM_JOB_ID}"
 mkdir -p "${EXPERIMENT_DIR}/checkpoints"
 mkdir -p "${EXPERIMENT_DIR}/logs"
 
-cp "${RUN_SCRIPT}" "${EXPERIMENT_DIR}/"
-cp "$0" "${EXPERIMENT_DIR}/"
+install --mode=666 "${RUN_SCRIPT}" "${EXPERIMENT_DIR}/"
+install --mode=666 "$0" "${EXPERIMENT_DIR}/slurm_script.sh"
 
 # NCCL test configuration
 NCCL_TESTS_CONTAINER_EXPERIMENT_ROOT="${EXPERIMENT_DIR}/nccl_tests/container"
