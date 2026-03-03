@@ -4,12 +4,12 @@
 # Run Modalities Training with Pyxis (torch.distributed.run)
 # ============================================================================
 
-#SBATCH --job-name=modalities-pyxis-64n
+#SBATCH --job-name=modalities-pyxis-32n
 #SBATCH --partition=all
-#SBATCH --qos=pretrain
-#SBATCH --nodes=64
+#SBATCH --qos=critical
+#SBATCH --nodes=32
 #SBATCH --ntasks-per-node=1
-#SBATCH --cpus-per-task=8
+#SBATCH --cpus-per-task=224
 #SBATCH --gpus-per-node=8
 #SBATCH --mem=0
 #SBATCH --time=24:00:00
@@ -49,17 +49,29 @@ export GLOO_SOCKET_IFNAME="bond0"
 export SLURM_CPU_BIND="none"
 ############### added by ms - end
 
+# environment variables for telekom cluster (from Nvidia)
+export TORCH_NCCL_AVOID_RECORD_STREAMS=1
+export TOKENIZERS_PARALLELISM=False
+############### changed by ms temporary export NCCL_NVLS_ENABLE=0
+export TORCH_NCCL_HIGH_PRIORITY=1
+export CUDA_DEVICE_MAX_CONNECTIONS=1 #(up from 1 if deepep/hybridep are used, else 8)
+export NVTE_FWD_LAYERNORM_SM_MARGIN=20
+export NVTE_BWD_LAYERNORM_SM_MARGIN=20
+export NVLINK_DOMAIN_SIZE=8
+export USE_MNNVL=0
+export NUM_OF_HYBRID_EP_RANKS_PER_NVLINK_DOMAIN=8
+
 # ============================================================================
 # NOTE CHANGE BELOW NEEDED FOR YOUR SYSTEM !!!
 # ============================================================================
 
 DATA_ROOT_ON_HOST=/data  # TODO
-CONFIG_PATH_ON_HOST=/data/configs/llama3_8b_fsdp.yaml  # TODO
+CONFIG_PATH_ON_HOST=/data/configs/modalities/soofi_modalities_llama3_3B_Nemotron-CC_3T.yaml  # TODO
 OUTPUT_ROOT_ON_HOST=/data/results/modalities  # TODO
 HF_HOME_ON_HOST=/data/cache/hf_home
 ROOT_HOME_ON_HOST=/data/cache/root_homes_for_containers/02
 
-MODALITIES_CONTAINER_IMAGE="/data/enroot/images/nemo-26.02.sqsh"
+MODALITIES_CONTAINER_IMAGE="/data/enroot/images/nemo-custom+modalities.sqsh"
 NCCL_CONTAINER_IMAGE="/data/enroot/images/hpc-benchmarks-25.09.sqsh"
 
 # --- Feature Toggles ---
@@ -82,6 +94,14 @@ GPUS_PER_NODE=${SLURM_GPUS_ON_NODE:-8}
 NCCL_TESTS_CONTAINER_EXPERIMENT_ROOT="${EXPERIMENT_DIR}/nccl_tests/container"
 NCCL_TESTS_CONTAINER_TIME_LIMIT="00:10:00"
 NCCL_NUM_RANKS=$((SLURM_NNODES * GPUS_PER_NODE))
+
+# Proxy setup
+export HTTP_PROXY='http://10.130.0.8:3128/'
+export HTTPS_PROXY='http://10.130.0.8:3128/'
+export http_proxy='http://10.130.0.8:3128/'
+export https_proxy='http://10.130.0.8:3128/'
+
+export WANDB_API_KEY="$(cat /home/richard.rutmann/wand_api_key)"
 
 # NCCL environment variables
 # export TORCH_NCCL_ASYNC_ERROR_HANDLING=1
@@ -112,8 +132,6 @@ if [ "$ENABLE_NCCL_TESTS" = true ]; then
         --output="${NCCL_TEST_OUT_LOG_FILE_PATH}" \
         --error="${NCCL_TEST_ERR_LOG_FILE_PATH}" \
         --mpi=pmix \
-        --ntasks=${NCCL_NUM_RANKS} \
-        --ntasks-per-node=${GPUS_PER_NODE} \
         --container-image=${NCCL_CONTAINER_IMAGE} \
         ${TEST_CMD} ${TEST_ARGS}
 
@@ -139,11 +157,11 @@ srun --mpi=pmix \
     --error="${EXPERIMENT_DIR}/logs/slurm-srun-%j.err.log" \
     --container-image=${MODALITIES_CONTAINER_IMAGE} \
     --container-mounts="\
-  ${DATA_ROOT_ON_HOST}:/data:ro,\
-  ${CONFIG_PATH_ON_HOST}:/workspace/config.yaml:ro,\
-  ${EXPERIMENT_DIR}:/results,\
-  ${HF_HOME_ON_HOST}:/hf_home,\
-  ${ROOT_HOME_ON_HOST}:/root" \
+${DATA_ROOT_ON_HOST}:/data:ro,\
+${CONFIG_PATH_ON_HOST}:${CONFIG_PATH_ON_HOST}:ro,\
+${EXPERIMENT_DIR}:/results,\
+${HF_HOME_ON_HOST}:/hf_home,\
+${ROOT_HOME_ON_HOST}:/root" \
     bash -lc "\
         python -m torch.distributed.run \
             --nproc_per_node=${GPUS_PER_NODE} \
@@ -152,8 +170,9 @@ srun --mpi=pmix \
             --node_rank=${SLURM_NODEID} \
             --rdzv_backend=c10d \
             /opt/modalities/src/modalities/__main__.py run \
-                --config_file_path /workspace/llama3_8b_fsdp.yaml \
+                --config_file_path ${CONFIG_PATH_ON_HOST} \
                 --experiments_root_path /results \
+                --error_log_folder /results \
     " \
     || { echo "Training failed, check logs"; exit 1; }
 
