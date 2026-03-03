@@ -12,7 +12,6 @@
 #SBATCH --cpus-per-task=28
 #SBATCH --gpus-per-node=8
 #SBATCH --mem=0
-#SBATCH --time=24:00:00
 #SBATCH --output=%x-%j.out.log
 #SBATCH --error=%x-%j.err.log
 #SBATCH --exclusive
@@ -170,7 +169,7 @@ srun --mpi=pmix \
     --output="$EXPERIMENT_DIR/logs/slurm-srun-%j.out.log" \
     --error="$EXPERIMENT_DIR/logs/slurm-srun-%j.err.log" \
     --container-image=${NEMO_CONTAINER_IMAGE} \
-    --container-mounts=${EXPERIMENT_DIR}:/results,${HF_HOME_ON_HOST}:/hf_home,${DATA_DIR_ON_HOST}:${DATA_DIR_ON_HOST}:ro,${ROOT_HOME_ON_HOST}:/root,${DATA_CACHE_ON_HOST}:/cache/dataset_indices \
+    --container-mounts=${EXPERIMENT_DIR}:/results,${HF_HOME_ON_HOST}:/hf_home,${DATA_DIR_ON_HOST}:${DATA_DIR_ON_HOST},${ROOT_HOME_ON_HOST}:/root,${DATA_CACHE_ON_HOST}:/cache/dataset_indices \
     bash -lc "cd /results && \
       torchrun \
         --nproc_per_node=${SLURM_NTASKS_PER_NODE} \

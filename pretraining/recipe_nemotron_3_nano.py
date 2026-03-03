@@ -38,6 +38,7 @@ def main() -> None:
     # 3T tokens in training dataset
     # 3,000,000,000,000 / 25,178,112 ≈ 119,152
     config.train.train_iters = 119_152
+    config.train.eval_interval = 1000
 
     # === LR Schedule ===
     # Paper (arXiv:2512.20848): Trained on 25T tokens.
@@ -57,7 +58,7 @@ def main() -> None:
 
     # === Logging ===
     config.logger = LoggerConfig(
-        log_interval=10,
+        log_interval=50,
         log_progress=True,
         log_throughput=True,
         log_params_norm=True,
@@ -65,7 +66,7 @@ def main() -> None:
         log_throughput_to_tensorboard=True,
         wandb_entity="modalities",
         wandb_project="pretrain-nemotron-3",
-        wandb_exp_name="nemotron-3-nano-pretrain",
+        wandb_exp_name="nemotron-3-nano-pretrain-on-3T",
         wandb_save_dir=f"{experiment_dir}/logs",
     )
 
@@ -79,6 +80,8 @@ def main() -> None:
     datadir = "/data/otc-prod-bucket/preprocessing/preprocessed/Nemotron-CC/tokenized/megatron"
     datasets = list(map(lambda x: x[:-4], glob(f"{datadir}/*.bin")))
     config.dataset.blend = [datasets, None]
+    # Test for a bit more than 100M tokens which is about 0.003333% of 3T tokens
+    config.dataset.split = "99.996,0.004,0"
 
     # dataset_cache_path = "/cache/dataset_indice/nemotron-3-nano_on_3T"
     # config.dataset.path_to_cache = dataset_cache_path
