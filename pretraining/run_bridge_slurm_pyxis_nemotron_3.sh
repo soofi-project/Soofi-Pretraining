@@ -7,7 +7,7 @@
 #SBATCH --job-name=megatron-bridge-train-nemotron-3-nano
 #SBATCH --partition=all
 #SBATCH --qos=pretrain
-#SBATCH --nodes=64
+#SBATCH --nodes=32
 #SBATCH --ntasks-per-node=8
 #SBATCH --cpus-per-task=28
 #SBATCH --gpus-per-node=8
@@ -70,8 +70,8 @@ ENABLE_NCCL_TESTS=true        # Set to false to skip NCCL performance tests
 # NOTE CHANGE ABOVE NEEDED FOR YOUR SYSTEM !!!
 # ============================================================================
 
-# EXPERIMENT_DIR="${RESULTS_DIR_ON_HOST}/nemotron-3-nano-3T-train-${SLURM_JOB_ID}"
-EXPERIMENT_DIR="${RESULTS_DIR_ON_HOST}/nemotron-3-nano-3T-train-for-real"
+EXPERIMENT_DIR="${RESULTS_DIR_ON_HOST}/nemotron-3-nano-3T-train-experiments-${SLURM_JOB_ID}"
+# EXPERIMENT_DIR="${RESULTS_DIR_ON_HOST}/nemotron-3-nano-3T-train-for-real"
 
 mkdir -p "${EXPERIMENT_DIR}/checkpoints"
 mkdir -p "${EXPERIMENT_DIR}/logs"
@@ -96,7 +96,7 @@ export TRANSFORMERS_OFFLINE=1
 export HF_HUB_OFFLINE=1
 # export WANDB_MODE=offline
 export WANDB_MODE=online
-export WANDB_API_KEY="$(cat /home/timm.ruland/dev/SoofiTraining/pretraining/wand_api_key)"
+# export WANDB_API_KEY="$(cat /home/timm.ruland/dev/SoofiTraining/pretraining/wand_api_key)"
 export UB_SKIPMC=0
 export HF_HOME="/hf_home"
 

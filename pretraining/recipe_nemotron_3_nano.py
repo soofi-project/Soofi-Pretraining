@@ -4,6 +4,7 @@ Nemotron-3 Nano 100B Pretraining Recipe
 """
 from glob import glob
 import os
+from dotenv import find_dotenv, load_dotenv
 
 from megatron.bridge.recipes.nemotronh import nemotron_3_nano_pretrain_config
 from megatron.bridge.training.config import (
@@ -17,6 +18,9 @@ from megatron.bridge.training.gpt_step import forward_step
 from megatron.bridge.training.pretrain import pretrain
 
 
+load_dotenv(find_dotenv())
+
+
 def main() -> None:
     experiment_dir = "/results"
 
@@ -24,7 +28,7 @@ def main() -> None:
         # tensor_model_parallel_size=4, # default 4
         # pipeline_model_parallel_size=1,
         # context_parallel_size=1, # default
-        enable_deepep=True,  # default True
+        enable_deepep=False,  # default True
         # expert_tensor_parallelism=1, # default
         # expert_model_parallelism=8, # default 8
     )
@@ -39,6 +43,7 @@ def main() -> None:
     # 3,000,000,000,000 / 25,178,112 ≈ 119,152
     config.train.train_iters = 119_152
     config.train.eval_interval = 1000
+    config.train.eval_iters = 4
 
     # === LR Schedule ===
     # Paper (arXiv:2512.20848): Trained on 25T tokens.
@@ -53,8 +58,8 @@ def main() -> None:
     config.scheduler.lr_wsd_decay_iters = 23_830
 
     # See paper (arXiv:2512.20848) Sec 2.4. Hyperparameters
-    config.optimizer.lr = 1e-3  # default in bridge is 1.6e-3
-    config.optimizer.min_lr = 1e-5  # default in bridge is 1.6e-5
+    # config.optimizer.lr = 1e-3  # default in bridge is 1.6e-3
+    # config.optimizer.min_lr = 1e-5  # default in bridge is 1.6e-5
 
     # === Logging ===
     config.logger = LoggerConfig(
@@ -74,7 +79,7 @@ def main() -> None:
     checkpoint_dir = f"{experiment_dir}/checkpoints"
     config.checkpoint.save = checkpoint_dir
     config.checkpoint.load = checkpoint_dir
-    config.checkpoint.save_interval = 5000
+    config.checkpoint.save_interval = 1000
 
     # === Dataset ===
     datadir = "/data/otc-prod-bucket/preprocessing/preprocessed/Nemotron-CC/tokenized/megatron"
