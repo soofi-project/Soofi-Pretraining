@@ -129,8 +129,7 @@ if [ "$ENABLE_NCCL_TESTS" = true ]; then
 
     # TEST_NAME="all_reduce_perf"
     TEST_NAME="all_reduce_perf_mpi"
-    TEST_CMD="/workspace/microbenchmarks/nccl_tests/${TEST_NAME}"
-    TEST_ARGS="-b 8 -e 16G -f 2 -g 1 -d float"
+    TEST_ARGS="-b 8 -f 2 -g 1 -d float -e 16GB"
 
     NCCL_TEST_LOG_FOLDER="${NCCL_TESTS_CONTAINER_EXPERIMENT_ROOT}/${NUM_RANKS}/${SLURM_JOB_ID}"
     NCCL_TEST_OUT_LOG_FILE_PATH="${NCCL_TEST_LOG_FOLDER}/${TEST_NAME}_N${SLURM_JOB_NUM_NODES}n${NUM_RANKS}_pyxis.out.log"
@@ -138,14 +137,12 @@ if [ "$ENABLE_NCCL_TESTS" = true ]; then
 
     mkdir -p "${NCCL_TEST_LOG_FOLDER}"
 
-    srun --time=$NCCL_TESTS_CONTAINER_TIME_LIMIT \
+    NCCL_DEBUG=INFO NCCL_DEBUG_SUBSYS=INIT,ENV,GRAPH srun --time=$NCCL_TESTS_CONTAINER_TIME_LIMIT \
         --output="${NCCL_TEST_OUT_LOG_FILE_PATH}" \
         --error="${NCCL_TEST_ERR_LOG_FILE_PATH}" \
         --mpi=pmix \
         --container-image=${NCCL_CONTAINER_IMAGE} \
-        ${TEST_CMD} ${TEST_ARGS}
-        # --cpu-bind=cores \
-        # --container-mounts=${RESULTS_DIR_ON_HOST}:/results \
+        ${TEST_NAME} ${TEST_ARGS}
 
     echo "✅ COMPLETED NCCL Container TEST ${TEST_NAME}"
 fi
