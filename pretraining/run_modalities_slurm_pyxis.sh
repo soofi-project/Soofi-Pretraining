@@ -4,18 +4,19 @@
 # Run Modalities Training with Pyxis (torch.distributed.run)
 # ============================================================================
 
-#SBATCH --job-name=modalities-pyxis-32n
+# TODO adapt name shorthand
+#SBATCH --job-name=tr_modalities-dense-3b-nemotron-cc
 #SBATCH --partition=all
 #SBATCH --qos=critical
 #SBATCH --nodes=32
 #SBATCH --ntasks-per-node=1
-#SBATCH --cpus-per-task=224
+#SBATCH --cpus-per-task=216
 #SBATCH --gpus-per-node=8
 #SBATCH --mem=0
-#SBATCH --time=24:00:00
 #SBATCH --output=%x-%j.out.log
 #SBATCH --error=%x-%j.err.log
 #SBATCH --exclusive
+#SBATCH --array=0-1
 
 set -Eeuxo pipefail
 sinfo
@@ -66,8 +67,8 @@ export NUM_OF_HYBRID_EP_RANKS_PER_NVLINK_DOMAIN=8
 # ============================================================================
 
 DATA_ROOT_ON_HOST=/data
-COLD_CONFIG_PATH_ON_HOST=soofi_modalities_llama3_3B_Nemotron-CC_3T.yaml
-WARMSTART_CONFIG_PATH_ON_HOST=soofi_modalities_llama3_3B_Nemotron-CC_3T_warmstart.yaml
+COLD_CONFIG_PATH_ON_HOST=/home/timm.ruland/dev/SoofiTraining/pretraining/soofi_modalities_llama3_3B_Nemotron-CC_3T.yaml
+WARMSTART_CONFIG_PATH_ON_HOST=/home/timm.ruland/dev/SoofiTraining/pretraining/soofi_modalities_llama3_3B_Nemotron-CC_3T_warmstart.yaml
 OUTPUT_ROOT_ON_HOST=/data/results/modalities
 HF_HOME_ON_HOST=/data/cache/hf_home
 ROOT_HOME_ON_HOST=/data/cache/root_homes_for_containers/02
@@ -119,7 +120,9 @@ export WANDB_API_KEY="$(cat /home/timm.ruland/dev/SoofiTraining/pretraining/wand
 # export TORCH_NCCL_ASYNC_ERROR_HANDLING=1
 # export NCCL_ASYNC_ERROR_HANDLING=1
 export NCCL_DEBUG=INFO
-export NCCL_DEBUG_FILE="${EXPERIMENT_DIR}/logs/nccl_debug_${SLURM_JOB_ID}.log"
+NCCL_DEBUG_LOG_DIR1="${EXPERIMENT_DIR}/logs/nccl_debug_${SLURM_JOB_ID}"
+mkdir -p "${NCCL_DEBUG_LOG_DIR1}"
+export NCCL_DEBUG_FILE="${NCCL_DEBUG_LOG_DIR1}/nccl_debug.%h.%p.log"
 export NCCL_DEBUG_SUBSYS=INIT,ENV,GRAPH
 
 # ============================================================================
@@ -132,13 +135,14 @@ if [ "$ENABLE_NCCL_TESTS" = true ]; then
     echo "=========================================="
 
     TEST_NAME="all_reduce_perf_mpi"
-    TEST_CMD="/workspace/microbenchmarks/nccl_tests/${TEST_NAME}"
-    TEST_ARGS="-b 8 -e 8G -f 2 -g 1 -d float"
+    TEST_ARGS="-b 8 -f 2 -g 1 -d float -e 16G"
 
     NCCL_TEST_LOG_FOLDER="${NCCL_TESTS_CONTAINER_EXPERIMENT_ROOT}/${NCCL_NUM_RANKS}/${SLURM_JOB_ID}"
     NCCL_TEST_OUT_LOG_FILE_PATH="${NCCL_TEST_LOG_FOLDER}/${TEST_NAME}_N${SLURM_JOB_NUM_NODES}n${NCCL_NUM_RANKS}_pyxis.out.log"
     NCCL_TEST_ERR_LOG_FILE_PATH="${NCCL_TEST_LOG_FOLDER}/${TEST_NAME}_N${SLURM_JOB_NUM_NODES}n${NCCL_NUM_RANKS}_pyxis.err.log"
-    NCCL_DEBUG_LOG_FILE="${NCCL_TEST_LOG_FOLDER}/${TEST_NAME}_N${SLURM_JOB_NUM_NODES}n${NCCL_NUM_RANKS}_nccl_debug.log"
+    NCCL_DEBUG_LOG_DIR2="${NCCL_TEST_LOG_FOLDER}/${TEST_NAME}_N${SLURM_JOB_NUM_NODES}n${NCCL_NUM_RANKS}"
+    mkdir -p "$NCCL_DEBUG_LOG_DIR2"
+    NCCL_DEBUG_LOG_FILE="${NCCL_DEBUG_LOG_DIR2}/nccl_debug.%h.%p.log"
 
     mkdir -p "${NCCL_TEST_LOG_FOLDER}"
 
@@ -146,9 +150,11 @@ if [ "$ENABLE_NCCL_TESTS" = true ]; then
       srun --time=$NCCL_TESTS_CONTAINER_TIME_LIMIT \
         --output="${NCCL_TEST_OUT_LOG_FILE_PATH}" \
         --error="${NCCL_TEST_ERR_LOG_FILE_PATH}" \
+        --ntasks-per-node=8 \
+        --cpus-per-task=27 \
         --mpi=pmix \
         --container-image=${NCCL_CONTAINER_IMAGE} \
-        ${TEST_CMD} ${TEST_ARGS}
+        ${TEST_NAME} ${TEST_ARGS}
 
     echo "✅ COMPLETED NCCL Container TEST ${TEST_NAME}"
 fi
@@ -214,11 +220,11 @@ srun --mpi=pmix \
             --nnodes=${SLURM_JOB_NUM_NODES} \
             --node_rank=${SLURM_NODEID} \
             --rdzv_backend=c10d \
-        /opt/modalities/src/modalities/__main__.py ${MODALITIES_SUBCOMMAND} \
-          --config_file_path ${MODALITIES_CONFIG_IN_CONTAINER} \
-                --experiments_root_path /results \
-          --error_log_folder /results \
-          ${LAST_CHECKPOINT_INFO_IN_CONTAINER:+--last_checkpoint_info_file_path ${LAST_CHECKPOINT_INFO_IN_CONTAINER}} \
+            /opt/modalities/src/modalities/__main__.py ${MODALITIES_SUBCOMMAND} \
+            --config_file_path ${MODALITIES_CONFIG_IN_CONTAINER} \
+            --experiments_root_path /results \
+            --error_log_folder /results \
+            ${LAST_CHECKPOINT_INFO_IN_CONTAINER:+--last_checkpoint_info_file_path ${LAST_CHECKPOINT_INFO_IN_CONTAINER}} \
     " \
     || { echo "Training failed, check logs"; exit 1; }
 
