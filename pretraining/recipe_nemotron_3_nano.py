@@ -68,6 +68,8 @@ def main() -> None:
         log_throughput=True,
         log_params_norm=True,
         log_world_size_to_tensorboard=True,
+        log_runtime_to_tensorboard=True, 
+        log_validation_ppl_to_tensorboard=True,
         tensorboard_dir=f"{experiment_dir}/logs/tensorboard",
         log_throughput_to_tensorboard=True,
         wandb_entity="modalities",
