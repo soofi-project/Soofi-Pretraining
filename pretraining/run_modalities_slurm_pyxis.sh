@@ -66,7 +66,8 @@ export NUM_OF_HYBRID_EP_RANKS_PER_NVLINK_DOMAIN=8
 # ============================================================================
 
 DATA_ROOT_ON_HOST=/data  # TODO
-CONFIG_PATH_ON_HOST=/data/configs/modalities/soofi_modalities_llama3_3B_Nemotron-CC_3T.yaml  # TODO
+COLD_CONFIG_PATH_ON_HOST=/data/configs/modalities/soofi_modalities_llama3_3B_Nemotron-CC_3T.yaml  # TODO
+WARMSTART_CONFIG_PATH_ON_HOST=/data/configs/modalities/soofi_modalities_llama3_3B_Nemotron-CC_3T_warmstart.yaml  # TODO
 OUTPUT_ROOT_ON_HOST=/data/results/modalities  # TODO
 HF_HOME_ON_HOST=/data/cache/hf_home
 ROOT_HOME_ON_HOST=/data/cache/root_homes_for_containers/02
@@ -85,8 +86,17 @@ EXPERIMENT_DIR="${OUTPUT_ROOT_ON_HOST}/modalities-run-${SLURM_JOB_ID}"
 
 mkdir -p "${EXPERIMENT_DIR}/logs"
 
+if [[ ! -f "${COLD_CONFIG_PATH_ON_HOST}" ]]; then
+  echo "Cold-start config not found: ${COLD_CONFIG_PATH_ON_HOST}" >&2
+  exit 1
+fi
+
+if [[ ! -f "${WARMSTART_CONFIG_PATH_ON_HOST}" ]]; then
+  echo "Warmstart config not found: ${WARMSTART_CONFIG_PATH_ON_HOST}" >&2
+  exit 1
+fi
+
 install --mode=666 "$0" "${EXPERIMENT_DIR}/slurm_script.sh"
-install --mode=666 "${CONFIG_PATH_ON_HOST}" "${EXPERIMENT_DIR}/config.yaml"
 
 GPUS_PER_NODE=${SLURM_GPUS_ON_NODE:-8}
 
@@ -146,6 +156,41 @@ echo "=========================================="
 echo "Starting Modalities Training"
 echo "=========================================="
 
+LATEST_CHECKPOINT_INFO_ON_HOST=$(find "${EXPERIMENT_DIR}" -type f -path "*/checkpoints/last_checkpoint_info.json" -printf "%T@ %p\n" 2>/dev/null | sort -nr | head -n 1 | awk '{print $2}')
+
+MODALITIES_SUBCOMMAND="run"
+MODALITIES_CONFIG_IN_CONTAINER="/workspace/config_cold.yaml"
+LAST_CHECKPOINT_INFO_IN_CONTAINER=""
+
+if [[ -n "${LATEST_CHECKPOINT_INFO_ON_HOST}" && -f "${LATEST_CHECKPOINT_INFO_ON_HOST}" ]]; then
+  MODALITIES_SUBCOMMAND="warmstart"
+  MODALITIES_CONFIG_IN_CONTAINER="/workspace/config_warmstart.yaml"
+  LAST_CHECKPOINT_INFO_IN_CONTAINER="/workspace/last_checkpoint_info.json"
+  echo "Warmstart enabled. Using checkpoint info: ${LATEST_CHECKPOINT_INFO_ON_HOST}"
+else
+  echo "Warmstart not enabled. No checkpoint info found under ${EXPERIMENT_DIR}."
+fi
+
+if [[ "${MODALITIES_SUBCOMMAND}" == "run" ]]; then
+  install --mode=666 "${COLD_CONFIG_PATH_ON_HOST}" "${EXPERIMENT_DIR}/config_cold.yaml"
+else
+  if [[ -f "${EXPERIMENT_DIR}/config_warmstart.yaml" ]]; then
+    NEXT_WARMSTART_INDEX=$(ls -1 "${EXPERIMENT_DIR}"/config_warmstart_*.yaml 2>/dev/null | sed -E 's/.*config_warmstart_([0-9]+)\.yaml/\1/' | sort -n | tail -n 1)
+    if [[ -z "${NEXT_WARMSTART_INDEX}" ]]; then
+      NEXT_WARMSTART_INDEX=0
+    else
+      NEXT_WARMSTART_INDEX=$((NEXT_WARMSTART_INDEX + 1))
+    fi
+    mv "${EXPERIMENT_DIR}/config_warmstart.yaml" "${EXPERIMENT_DIR}/config_warmstart_${NEXT_WARMSTART_INDEX}.yaml"
+  fi
+  install --mode=666 "${WARMSTART_CONFIG_PATH_ON_HOST}" "${EXPERIMENT_DIR}/config_warmstart.yaml"
+fi
+
+CONTAINER_MOUNTS="${DATA_ROOT_ON_HOST}:/data:ro,${COLD_CONFIG_PATH_ON_HOST}:/workspace/config_cold.yaml:ro,${WARMSTART_CONFIG_PATH_ON_HOST}:/workspace/config_warmstart.yaml:ro,${EXPERIMENT_DIR}:/results,${HF_HOME_ON_HOST}:/hf_home,${ROOT_HOME_ON_HOST}:/root"
+if [[ -n "${LATEST_CHECKPOINT_INFO_ON_HOST}" && -f "${LATEST_CHECKPOINT_INFO_ON_HOST}" ]]; then
+  CONTAINER_MOUNTS+=",${LATEST_CHECKPOINT_INFO_ON_HOST}:/workspace/last_checkpoint_info.json:ro"
+fi
+
 MASTER_ADDR=$(scontrol show hostnames "$SLURM_JOB_NODELIST" | head -n 1)
 MASTER_PORT=$(( 15000 + SLURM_JOB_ID % 20000 ))
 export MASTER_ADDR MASTER_PORT
@@ -156,12 +201,7 @@ srun --mpi=pmix \
     --output="${EXPERIMENT_DIR}/logs/slurm-srun-%j.out.log" \
     --error="${EXPERIMENT_DIR}/logs/slurm-srun-%j.err.log" \
     --container-image=${MODALITIES_CONTAINER_IMAGE} \
-    --container-mounts="\
-${DATA_ROOT_ON_HOST}:/data:ro,\
-${CONFIG_PATH_ON_HOST}:${CONFIG_PATH_ON_HOST}:ro,\
-${EXPERIMENT_DIR}:/results,\
-${HF_HOME_ON_HOST}:/hf_home,\
-${ROOT_HOME_ON_HOST}:/root" \
+    --container-mounts="${CONTAINER_MOUNTS}" \
     bash -lc "\
         python -m torch.distributed.run \
             --nproc_per_node=${GPUS_PER_NODE} \
@@ -169,10 +209,11 @@ ${ROOT_HOME_ON_HOST}:/root" \
             --nnodes=${SLURM_JOB_NUM_NODES} \
             --node_rank=${SLURM_NODEID} \
             --rdzv_backend=c10d \
-            /opt/modalities/src/modalities/__main__.py run \
-                --config_file_path ${CONFIG_PATH_ON_HOST} \
+        /opt/modalities/src/modalities/__main__.py ${MODALITIES_SUBCOMMAND} \
+          --config_file_path ${MODALITIES_CONFIG_IN_CONTAINER} \
                 --experiments_root_path /results \
-                --error_log_folder /results \
+          --error_log_folder /results \
+          ${LAST_CHECKPOINT_INFO_IN_CONTAINER:+--last_checkpoint_info_file_path ${LAST_CHECKPOINT_INFO_IN_CONTAINER}} \
     " \
     || { echo "Training failed, check logs"; exit 1; }
 
