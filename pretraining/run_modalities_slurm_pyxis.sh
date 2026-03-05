@@ -65,10 +65,10 @@ export NUM_OF_HYBRID_EP_RANKS_PER_NVLINK_DOMAIN=8
 # NOTE CHANGE BELOW NEEDED FOR YOUR SYSTEM !!!
 # ============================================================================
 
-DATA_ROOT_ON_HOST=/data  # TODO
-COLD_CONFIG_PATH_ON_HOST=/data/configs/modalities/soofi_modalities_llama3_3B_Nemotron-CC_3T.yaml  # TODO
-WARMSTART_CONFIG_PATH_ON_HOST=/data/configs/modalities/soofi_modalities_llama3_3B_Nemotron-CC_3T_warmstart.yaml  # TODO
-OUTPUT_ROOT_ON_HOST=/data/results/modalities  # TODO
+DATA_ROOT_ON_HOST=/data
+COLD_CONFIG_PATH_ON_HOST=soofi_modalities_llama3_3B_Nemotron-CC_3T.yaml
+WARMSTART_CONFIG_PATH_ON_HOST=soofi_modalities_llama3_3B_Nemotron-CC_3T_warmstart.yaml
+OUTPUT_ROOT_ON_HOST=/data/results/modalities
 HF_HOME_ON_HOST=/data/cache/hf_home
 ROOT_HOME_ON_HOST=/data/cache/root_homes_for_containers/02
 
@@ -82,7 +82,8 @@ ENABLE_NCCL_TESTS=true        # Set to false to skip NCCL performance tests
 # NOTE CHANGE ABOVE NEEDED FOR YOUR SYSTEM !!!
 # ============================================================================
 
-EXPERIMENT_DIR="${OUTPUT_ROOT_ON_HOST}/modalities-run-${SLURM_JOB_ID}"
+# EXPERIMENT_DIR="${OUTPUT_ROOT_ON_HOST}/modalities-run-${SLURM_JOB_ID}"
+EXPERIMENT_DIR="${OUTPUT_ROOT_ON_HOST}/modalities-run-827"
 
 mkdir -p "${EXPERIMENT_DIR}/logs"
 
@@ -111,13 +112,15 @@ export HTTPS_PROXY='http://10.130.0.8:3128/'
 export http_proxy='http://10.130.0.8:3128/'
 export https_proxy='http://10.130.0.8:3128/'
 
-export WANDB_API_KEY="$(cat /home/richard.rutmann/wand_api_key)"
+# export WANDB_API_KEY="$(cat /home/richard.rutmann/wand_api_key)"
+export WANDB_API_KEY="$(cat /home/timm.ruland/dev/SoofiTraining/pretraining/wand_api_key)"
 
 # NCCL environment variables
 # export TORCH_NCCL_ASYNC_ERROR_HANDLING=1
 # export NCCL_ASYNC_ERROR_HANDLING=1
-# export NCCL_DEBUG=INFO
-# export NCCL_DEBUG_SUBSYS=INIT,ENV,GRAPH
+export NCCL_DEBUG=INFO
+export NCCL_DEBUG_FILE="${EXPERIMENT_DIR}/logs/nccl_debug_${SLURM_JOB_ID}.log"
+export NCCL_DEBUG_SUBSYS=INIT,ENV,GRAPH
 
 # ============================================================================
 # NCCL TESTS (Pyxis container override)
@@ -135,10 +138,12 @@ if [ "$ENABLE_NCCL_TESTS" = true ]; then
     NCCL_TEST_LOG_FOLDER="${NCCL_TESTS_CONTAINER_EXPERIMENT_ROOT}/${NCCL_NUM_RANKS}/${SLURM_JOB_ID}"
     NCCL_TEST_OUT_LOG_FILE_PATH="${NCCL_TEST_LOG_FOLDER}/${TEST_NAME}_N${SLURM_JOB_NUM_NODES}n${NCCL_NUM_RANKS}_pyxis.out.log"
     NCCL_TEST_ERR_LOG_FILE_PATH="${NCCL_TEST_LOG_FOLDER}/${TEST_NAME}_N${SLURM_JOB_NUM_NODES}n${NCCL_NUM_RANKS}_pyxis.err.log"
+    NCCL_DEBUG_LOG_FILE="${NCCL_TEST_LOG_FOLDER}/${TEST_NAME}_N${SLURM_JOB_NUM_NODES}n${NCCL_NUM_RANKS}_nccl_debug.log"
 
     mkdir -p "${NCCL_TEST_LOG_FOLDER}"
 
-    srun --time=$NCCL_TESTS_CONTAINER_TIME_LIMIT \
+    NCCL_DEBUG=INFO NCCL_DEBUG_SUBSYS=INIT,ENV,GRAPH NCCL_DEBUG_FILE=$NCCL_DEBUG_LOG_FILE \
+      srun --time=$NCCL_TESTS_CONTAINER_TIME_LIMIT \
         --output="${NCCL_TEST_OUT_LOG_FILE_PATH}" \
         --error="${NCCL_TEST_ERR_LOG_FILE_PATH}" \
         --mpi=pmix \
