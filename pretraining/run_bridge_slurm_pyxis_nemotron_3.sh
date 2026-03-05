@@ -130,7 +130,7 @@ if [ "$ENABLE_NCCL_TESTS" = true ]; then
     # TEST_NAME="all_reduce_perf"
     TEST_NAME="all_reduce_perf_mpi"
     TEST_CMD="/workspace/microbenchmarks/nccl_tests/${TEST_NAME}"
-    TEST_ARGS="-b 8 -e 8G -f 2 -g 1 -d float"
+    TEST_ARGS="-b 8 -e 16G -f 2 -g 1 -d float"
 
     NCCL_TEST_LOG_FOLDER="${NCCL_TESTS_CONTAINER_EXPERIMENT_ROOT}/${NUM_RANKS}/${SLURM_JOB_ID}"
     NCCL_TEST_OUT_LOG_FILE_PATH="${NCCL_TEST_LOG_FOLDER}/${TEST_NAME}_N${SLURM_JOB_NUM_NODES}n${NUM_RANKS}_pyxis.out.log"
