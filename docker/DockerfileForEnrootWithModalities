@@ -34,7 +34,6 @@ FROM nvcr.io/nvidia/nemo:25.11.nemotron_3_nano
 
 RUN cd /opt && git clone https://github.com/Modalities/modalities.git && \
     cd modalities && \
-    git switch uv_support_for_different_cuda_versions && \
     uv sync --extra cu130
 
 # ---- Create some directories as potential mount points for data and outputs ----
