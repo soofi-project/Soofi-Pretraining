@@ -13,7 +13,8 @@ set -euo pipefail
 #   4) merging chunk arrays (array)
 #   5) chunk file list creation
 #   6) chunk shuffling (array)
-#   7) tokenization (array)
+#   7) sanitization (array)
+#   8) tokenization (array)
 #
 # =========================
 # User-configurable variables
@@ -194,6 +195,7 @@ echo "STEP3_ARRAY:         $CHUNK_ARRAY_SPEC"
 echo "STEP4_ARRAY:         $NUM_CHUNKS_ARRAY_SPEC"
 echo "STEP6_ARRAY:         $NUM_CHUNKS_ARRAY_SPEC_ONE_BASED"
 echo "STEP7_ARRAY:         $NUM_CHUNKS_ARRAY_SPEC"
+echo "STEP8_ARRAY:         $NUM_CHUNKS_ARRAY_SPEC"
 echo "CLEAN_INTERMEDIATE:  $CLEAN_INTERMEDIATE"
 
 j1="$(submit ""    "${SCRIPTS_DIR}/1_filelist_soofi.sbatch")"
@@ -231,8 +233,12 @@ j6="$(submit "$j5" "${SCRIPTS_DIR}/6_shuffling_chunks_soofi.sbatch" "$NUM_CHUNKS
 echo "6_shuffle_chunks: $j6"
 submit_cleanup "$j6" "chunked_merged" "${PIPELINE_OUTPUT_DIR}/chunked_merged"
 
-j7="$(submit "$j6" "${SCRIPTS_DIR}/7_tokenize_chunks_soofi.sbatch" "$NUM_CHUNKS_ARRAY_SPEC")"
-echo "7_tokenize: $j7"
-#submit_cleanup "$j7" "chunked_shuffled" "${PIPELINE_OUTPUT_DIR}/chunked_shuffled"
+j7="$(submit "$j6" "${SCRIPTS_DIR}/7_sanitize_chunks_soofi.sbatch" "$NUM_CHUNKS_ARRAY_SPEC")"
+echo "7_sanitize: $j7"
+submit_cleanup "$j7" "chunked_shuffled" "${PIPELINE_OUTPUT_DIR}/chunked_shuffled"
 
-echo "Pipeline submitted. Final job id: $j7"
+j8="$(submit "$j7" "${SCRIPTS_DIR}/7_tokenize_chunks_soofi.sbatch" "$NUM_CHUNKS_ARRAY_SPEC")"
+echo "8_tokenize: $j8"
+submit_cleanup "$j8" "chunked_sanitized" "${PIPELINE_OUTPUT_DIR}/chunked_sanitized"
+
+echo "Pipeline submitted. Final job id: $j8"
