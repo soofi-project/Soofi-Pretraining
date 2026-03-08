@@ -2,8 +2,11 @@
 """
 Nemotron-3 Nano 100B Pretraining Recipe
 """
-from glob import glob
+import argparse
 import os
+import sys
+from enum import Enum
+from glob import glob
 
 from megatron.bridge.recipes.nemotronh import nemotron_3_nano_pretrain_config
 from megatron.bridge.training.config import (
@@ -13,21 +16,37 @@ from megatron.bridge.training.config import (
     NVRxStragglerDetectionConfig,
     StragglerDetectionConfig,
 )
+from megatron.bridge.training.flex_dispatcher_backend import (
+    apply_flex_dispatcher_backend,
+    validate_flex_dispatcher_backend,
+)
 from megatron.bridge.training.gpt_step import forward_step
 from megatron.bridge.training.pretrain import pretrain
 
 
-def main() -> None:
+class EPType(Enum):
+    A2A = "A2A"
+    DEEPEP = "DEEPEP"
+    HYBRIDEP = "HYBRIDEP"
+
+
+def main(ep_type: EPType, use_mock_data: bool) -> None:
     experiment_dir = "/results"
 
     config = nemotron_3_nano_pretrain_config(
         # tensor_model_parallel_size=4, # default 4
         # pipeline_model_parallel_size=1,
         # context_parallel_size=1, # default
-        enable_deepep=False,  # default True
+        enable_deepep=ep_type == EPType.DEEPEP,  # default True
+        # enable_deepep=True,  # default True
         # expert_tensor_parallelism=1, # default
         # expert_model_parallelism=8, # default 8
     )
+
+    if ep_type == EPType.HYBRIDEP:
+        apply_flex_dispatcher_backend(config.model, "hybridep")
+        validate_flex_dispatcher_backend(config.model)
+
     # TODO set to reasonable value on B200
     config.train.micro_batch_size = 8
 
@@ -36,10 +55,12 @@ def main() -> None:
     # 8192 * 3072 = 25,165,824 tokens/step
 
     # 3T tokens in training dataset
-    # 3,000,000,000,000 / 25,178,112 ≈ 119,152
+    # 3,000,000,000,000 / 25,178,112 ≈ 119,152 # FIXME: different value than above, need to check
     config.train.train_iters = 119_152
     config.train.eval_interval = 1000
     config.train.eval_iters = 4
+
+    config.train.exit_interval = 100
 
     # === LR Schedule ===
     # Paper (arXiv:2512.20848): Trained on 25T tokens.
@@ -59,15 +80,16 @@ def main() -> None:
 
     # === Logging ===
     config.logger = LoggerConfig(
-        log_interval=50,
+        log_interval=1,
+        timing_log_level=2,  # TODO set back to 0 when not required for debugging anymore
         log_progress=True,
         log_throughput=True,
         log_params_norm=True,
         tensorboard_dir=f"{experiment_dir}/logs/tensorboard",
         log_throughput_to_tensorboard=True,
-        wandb_entity="modalities",
-        wandb_project="pretrain-nemotron-3",
-        wandb_exp_name="nemotron-3-nano-pretrain-on-3T",
+        wandb_entity="soofi-exchange",
+        wandb_project="tests_for_pretraining_nemotron-3-nano",
+        wandb_exp_name="pretrain-on-3T",
         wandb_save_dir=f"{experiment_dir}/logs",
     )
 
@@ -78,11 +100,12 @@ def main() -> None:
     config.checkpoint.save_interval = 1000
 
     # === Dataset ===
-    datadir = "/data/otc-prod-bucket/preprocessing/preprocessed/Nemotron-CC/tokenized/megatron"
-    datasets = list(map(lambda x: x[:-4], glob(f"{datadir}/*.bin")))
-    config.dataset.blend = [datasets, None]
-    # Test for a bit more than 100M tokens which is about 0.003333% of 3T tokens
-    config.dataset.split = "99.996,0.004,0"
+    if not use_mock_data:
+        datadir = "/data/otc-prod-bucket/preprocessing/preprocessed/Nemotron-CC/tokenized/megatron"
+        datasets = list(map(lambda x: x[:-4], glob(f"{datadir}/*.bin")))
+        config.dataset.blend = [datasets, None]
+        # Test for a bit more than 100M tokens which is about 0.003333% of 3T tokens
+        config.dataset.split = "99.996,0.004,0"
 
     # dataset_cache_path = "/cache/dataset_indice/nemotron-3-nano_on_3T"
     # config.dataset.path_to_cache = dataset_cache_path
@@ -121,4 +144,23 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description="Nemotron-3 Nano pretraining")
+    parser.add_argument(
+        "--ep_type",
+        choices=[e.value for e in EPType],
+        type=str.upper,
+        default=EPType.HYBRIDEP.value,
+        # nargs="?",
+        help="EP_TYPE",
+    )
+    parser.add_argument(
+        "--use_mock_data",
+        action="store_true",
+        default=False,
+        help="Use mock data",
+    )
+    args = parser.parse_args()
+
+    ep_type = EPType(args.ep_type)
+    use_mock_data = args.use_mock_data
+    main(ep_type, use_mock_data=use_mock_data)

@@ -12,8 +12,8 @@
 #SBATCH --cpus-per-task=27
 #SBATCH --gpus-per-node=8
 #SBATCH --mem=0
-#SBATCH --output=%x-%j.out.log
-#SBATCH --error=%x-%j.err.log
+#SBATCH --output=logs/%x-%j.out.log
+#SBATCH --error=logs/%x-%j.err.log
 #SBATCH --exclusive
 #SBATCH --nodelist=dgx-3nd-02-[04,14,24,34],dgx-3nd-03-[04,14,24,34],dgx-3nd-04-[04,14,24,34],dgx-3nd-05-[04,14,24,34],dgx-3nd-06-[04,14,24,34],dgx-3nd-07-[04,14,24,34],dgx-3nd-08-[04,14,24,34],dgx-3nd-09-[04,14,24,34]
 
@@ -65,7 +65,7 @@ NEMO_CONTAINER_IMAGE="/data/enroot/images/nemo-26.02.sqsh"
 NCCL_CONTAINER_IMAGE="/data/enroot/images/hpc-benchmarks-25.09.sqsh"
 
 # --- Feature Toggles ---
-ENABLE_NCCL_TESTS=true        # Set to false to skip NCCL performance tests
+ENABLE_NCCL_TESTS=false        # Set to false to skip NCCL performance tests
 
 # ============================================================================
 # NOTE CHANGE ABOVE NEEDED FOR YOUR SYSTEM !!!
@@ -160,20 +160,22 @@ echo "=========================================="
 echo "Starting Megatron Bridge Training"
 echo "=========================================="
 
-export MASTER_ADDR=$(scontrol show hostnames "$SLURM_JOB_NODELIST" | head -n 1)
-export MASTER_PORT=$(( 15000 + SLURM_JOB_ID % 20000 ))
-export WORLD_SIZE=$(( SLURM_NNODES * SLURM_NTASKS_PER_NODE ))
+MASTER_ADDR=$(scontrol show hostnames "$SLURM_JOB_NODELIST" | head -n 1)
+MASTER_PORT=$(( 15000 + SLURM_JOB_ID % 20000 ))
+WORLD_SIZE=$(( SLURM_NNODES * SLURM_NTASKS_PER_NODE ))
 
-export RUN_SCRIPT=$RUN_SCRIPT
+# RUN_SCRIPT=$RUN_SCRIPT
 
 srun --mpi=pmix \
+    --ntasks=$SLURM_JOB_NUM_NODES \
     --ntasks-per-node=8 \
     --output="$EXPERIMENT_DIR/logs/slurm-srun-%j.out.log" \
     --error="$EXPERIMENT_DIR/logs/slurm-srun-%j.err.log" \
     --container-image=${NEMO_CONTAINER_IMAGE} \
     --container-mounts=${EXPERIMENT_DIR}:/results,${HF_HOME_ON_HOST}:/hf_home,${DATA_DIR_ON_HOST}:${DATA_DIR_ON_HOST},${ROOT_HOME_ON_HOST}:/root,${DATA_CACHE_ON_HOST}:/cache/dataset_indices \
-    bash -lc 'cd /results && \
-      numactl --cpunodebind=$((SLURM_LOCALID/4)) --membind=$((SLURM_LOCALID/4)) \
+    --cpu-bind=cores \
+    bash -lc "cd /results && \
+      numactl --cpunodebind=\$((SLURM_LOCALID/4)) --membind=\$((SLURM_LOCALID/4)) \
       torchrun \
         --rdzv-conf timeout=1800 \
         --rdzv-conf keep_alive_interval=300 \
@@ -182,8 +184,11 @@ srun --mpi=pmix \
         --rdzv_id=${SLURM_JOB_ID} \
         --rdzv_backend=c10d \
         --rdzv_endpoint=${MASTER_ADDR}:${MASTER_PORT} \
-        ${RUN_SCRIPT}' \
+        ${RUN_SCRIPT}" \
     || { echo "Training failed, check logs"; exit 1; }
+      # echo "My Rank = $SLURM_LOCALID" && \
+      # CUDA_VISIBLE_DEVICES=$SLURM_LOCALID \
+      # numactl --cpunodebind=$((SLURM_LOCALID/4)) --membind=$((SLURM_LOCALID/4)) \
 
 echo "=========================================="
 echo "Job completed at: $(date)"
