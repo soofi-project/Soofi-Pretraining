@@ -15,7 +15,7 @@
 #SBATCH --output=logs/%x-%j.out.log
 #SBATCH --error=logs/%x-%j.err.log
 #SBATCH --exclusive
-#SBATCH --nodelist=dgx-3nd-07-[14,24,34],dgx-3nd-08-04,dgx-3nd-15-[14,24,34],dgx-3nd-16-[04,14,24,34],dgx-3nd-17-[04,14,24,34],dgx-3nd-18-04,dgx-3nd-08-14,dgx-3nd-18-[14,24,34],dgx-3nd-19-[04,14,24,34],dgx-3nd-20-[04,14,24,34],dgx-3nd-21-[04,14,24,34]
+##SBATCH --array=0-4
 
 set -Eeuxo pipefail
 sinfo
@@ -74,6 +74,8 @@ ENABLE_NCCL_TESTS=true        # Set to false to skip NCCL performance tests
 
 EXPERIMENT_DIR="${RESULTS_DIR_ON_HOST}/nemotron-3-nano-3T-train-experiments-${SLURM_JOB_ID}"
 # EXPERIMENT_DIR="${RESULTS_DIR_ON_HOST}/nemotron-3-nano-3T-train-for-real"
+
+echo "Results under ${EXPERIMENT_DIR}"
 
 mkdir -p "${EXPERIMENT_DIR}/checkpoints"
 mkdir -p "${EXPERIMENT_DIR}/logs"

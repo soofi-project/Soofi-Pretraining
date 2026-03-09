@@ -5,7 +5,6 @@
 # ============================================================================
 
 #SBATCH --job-name=modalities-dense-3b-nemotron-cc
-#SBATCH --account=pretraining
 #SBATCH --partition=all
 #SBATCH --qos=critical
 #SBATCH --nodes=32
@@ -16,7 +15,7 @@
 #SBATCH --output=%x-%j.out.log
 #SBATCH --error=%x-%j.err.log
 #SBATCH --exclusive
-#SBATCH --array=0-4
+##SBATCH --array=0-4
 
 set -Eeuxo pipefail
 sinfo
