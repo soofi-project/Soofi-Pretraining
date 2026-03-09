@@ -4,19 +4,19 @@
 # Run Modalities Training with Pyxis (torch.distributed.run)
 # ============================================================================
 
-# TODO adapt name shorthand
-#SBATCH --job-name=tr_modalities-dense-3b-nemotron-cc
+#SBATCH --job-name=modalities-dense-3b-nemotron-cc
+#SBATCH --account=pretraining
 #SBATCH --partition=all
 #SBATCH --qos=critical
 #SBATCH --nodes=32
-#SBATCH --ntasks-per-node=1
-#SBATCH --cpus-per-task=216
+#SBATCH --ntasks-per-node=8
+##SBATCH --cpus-per-task=27
 #SBATCH --gpus-per-node=8
 #SBATCH --mem=0
 #SBATCH --output=%x-%j.out.log
 #SBATCH --error=%x-%j.err.log
 #SBATCH --exclusive
-#SBATCH --array=0-1
+#SBATCH --array=0-4
 
 set -Eeuxo pipefail
 sinfo
@@ -72,6 +72,7 @@ WARMSTART_CONFIG_PATH_ON_HOST=/home/timm.ruland/dev/SoofiTraining/pretraining/so
 OUTPUT_ROOT_ON_HOST=/data/results/modalities
 HF_HOME_ON_HOST=/data/cache/hf_home
 ROOT_HOME_ON_HOST=/data/cache/root_homes_for_containers/02
+USER_HOME_ON_HOST=/data/cache/user_homes_for_containers/$USER/modalities_trainings
 
 MODALITIES_CONTAINER_IMAGE="/data/enroot/images/nemo-custom+modalities.sqsh"
 NCCL_CONTAINER_IMAGE="/data/enroot/images/hpc-benchmarks-25.09.sqsh"
@@ -84,9 +85,10 @@ ENABLE_NCCL_TESTS=true        # Set to false to skip NCCL performance tests
 # ============================================================================
 
 # EXPERIMENT_DIR="${OUTPUT_ROOT_ON_HOST}/modalities-run-${SLURM_JOB_ID}"
-EXPERIMENT_DIR="${OUTPUT_ROOT_ON_HOST}/modalities-run-827"
+EXPERIMENT_DIR="${OUTPUT_ROOT_ON_HOST}/modalities-run-on-3T"
 
 mkdir -p "${EXPERIMENT_DIR}/logs"
+mkdir -p "${EXPERIMENT_DIR}/errors"
 
 if [[ ! -f "${COLD_CONFIG_PATH_ON_HOST}" ]]; then
   echo "Cold-start config not found: ${COLD_CONFIG_PATH_ON_HOST}" >&2
@@ -119,11 +121,11 @@ export WANDB_API_KEY="$(cat /home/timm.ruland/dev/SoofiTraining/pretraining/wand
 # NCCL environment variables
 # export TORCH_NCCL_ASYNC_ERROR_HANDLING=1
 # export NCCL_ASYNC_ERROR_HANDLING=1
-export NCCL_DEBUG=INFO
+# export NCCL_DEBUG=INFO
+# export NCCL_DEBUG_SUBSYS=INIT,ENV,GRAPH
 NCCL_DEBUG_LOG_DIR1="${EXPERIMENT_DIR}/logs/nccl_debug_${SLURM_JOB_ID}"
 mkdir -p "${NCCL_DEBUG_LOG_DIR1}"
 export NCCL_DEBUG_FILE="${NCCL_DEBUG_LOG_DIR1}/nccl_debug.%h.%p.log"
-export NCCL_DEBUG_SUBSYS=INIT,ENV,GRAPH
 
 # ============================================================================
 # NCCL TESTS (Pyxis container override)
@@ -146,7 +148,7 @@ if [ "$ENABLE_NCCL_TESTS" = true ]; then
 
     mkdir -p "${NCCL_TEST_LOG_FOLDER}"
 
-    NCCL_DEBUG=INFO NCCL_DEBUG_SUBSYS=INIT,ENV,GRAPH NCCL_DEBUG_FILE=$NCCL_DEBUG_LOG_FILE \
+    NCCL_DEBUG=INFO NCCL_DEBUG_SUBSYS=INIT,ENV,GRAPH NCCL_DEBUG_FILE="${NCCL_DEBUG_LOG_FILE}" \
       srun --time=$NCCL_TESTS_CONTAINER_TIME_LIMIT \
         --output="${NCCL_TEST_OUT_LOG_FILE_PATH}" \
         --error="${NCCL_TEST_ERR_LOG_FILE_PATH}" \
@@ -154,7 +156,10 @@ if [ "$ENABLE_NCCL_TESTS" = true ]; then
         --cpus-per-task=27 \
         --mpi=pmix \
         --container-image=${NCCL_CONTAINER_IMAGE} \
-        ${TEST_NAME} ${TEST_ARGS}
+        bash -c "\
+          numactl --cpunodebind=\$((SLURM_LOCALID/4)) --membind=\$((SLURM_LOCALID/4)) \
+          ${TEST_NAME} ${TEST_ARGS} \
+        "
 
     echo "✅ COMPLETED NCCL Container TEST ${TEST_NAME}"
 fi
@@ -167,6 +172,19 @@ echo "=========================================="
 echo "Starting Modalities Training"
 echo "=========================================="
 
+
+# If USER is root mount the ROOT_HOME_ON_HOST as /root, else mount the USER_HOME_ON_HOST as /home/$USER
+if [ "$USER" = "root" ]; then
+    HOME_MOUNT_SOURCE="${ROOT_HOME_ON_HOST}"
+    HOME_MOUNT_TARGET="/root"
+else
+    HOME_MOUNT_SOURCE="${USER_HOME_ON_HOST}"
+    HOME_MOUNT_TARGET="/home/${USER}"
+fi
+
+mkdir -p "${HOME_MOUNT_SOURCE}"
+
+# Warmstart stuff
 LATEST_CHECKPOINT_INFO_ON_HOST=$(find "${EXPERIMENT_DIR}" -type f -path "*/checkpoints/last_checkpoint_info.json" -printf "%T@ %p\n" 2>/dev/null | sort -nr | head -n 1 | awk '{print $2}')
 
 MODALITIES_SUBCOMMAND="run"
@@ -186,7 +204,7 @@ if [[ "${MODALITIES_SUBCOMMAND}" == "run" ]]; then
   install --mode=666 "${COLD_CONFIG_PATH_ON_HOST}" "${EXPERIMENT_DIR}/config_cold.yaml"
 else
   if [[ -f "${EXPERIMENT_DIR}/config_warmstart.yaml" ]]; then
-    NEXT_WARMSTART_INDEX=$(ls -1 "${EXPERIMENT_DIR}"/config_warmstart_*.yaml 2>/dev/null | sed -E 's/.*config_warmstart_([0-9]+)\.yaml/\1/' | sort -n | tail -n 1)
+    NEXT_WARMSTART_INDEX=$(ls -1 "${EXPERIMENT_DIR}"/config_warmstart_*.yaml 2>/dev/null | sed -E 's/.*config_warmstart_([0-9]+)\.yaml/\1/' | sort -n | tail -n 1 || true)
     if [[ -z "${NEXT_WARMSTART_INDEX}" ]]; then
       NEXT_WARMSTART_INDEX=0
     else
@@ -197,33 +215,31 @@ else
   install --mode=666 "${WARMSTART_CONFIG_PATH_ON_HOST}" "${EXPERIMENT_DIR}/config_warmstart.yaml"
 fi
 
-CONTAINER_MOUNTS="${DATA_ROOT_ON_HOST}:/data:ro,${COLD_CONFIG_PATH_ON_HOST}:/workspace/config_cold.yaml:ro,${WARMSTART_CONFIG_PATH_ON_HOST}:/workspace/config_warmstart.yaml:ro,${EXPERIMENT_DIR}:/results,${HF_HOME_ON_HOST}:/hf_home,${ROOT_HOME_ON_HOST}:/root"
+CONTAINER_MOUNTS="${DATA_ROOT_ON_HOST}:/data:ro,${COLD_CONFIG_PATH_ON_HOST}:/workspace/config_cold.yaml:ro,${WARMSTART_CONFIG_PATH_ON_HOST}:/workspace/config_warmstart.yaml:ro,${EXPERIMENT_DIR}:/results,${HF_HOME_ON_HOST}:/hf_home,${HOME_MOUNT_SOURCE}:${HOME_MOUNT_TARGET}"
 if [[ -n "${LATEST_CHECKPOINT_INFO_ON_HOST}" && -f "${LATEST_CHECKPOINT_INFO_ON_HOST}" ]]; then
   CONTAINER_MOUNTS+=",${LATEST_CHECKPOINT_INFO_ON_HOST}:/workspace/last_checkpoint_info.json:ro"
 fi
 
 MASTER_ADDR=$(scontrol show hostnames "$SLURM_JOB_NODELIST" | head -n 1)
 MASTER_PORT=$(( 15000 + SLURM_JOB_ID % 20000 ))
-export MASTER_ADDR MASTER_PORT
+
 
 srun --mpi=pmix \
-    --ntasks=$SLURM_JOB_NUM_NODES \
-    --ntasks-per-node=1 \
     --output="${EXPERIMENT_DIR}/logs/slurm-srun-%j.out.log" \
     --error="${EXPERIMENT_DIR}/logs/slurm-srun-%j.err.log" \
     --container-image=${MODALITIES_CONTAINER_IMAGE} \
     --container-mounts="${CONTAINER_MOUNTS}" \
     bash -lc "\
-        python -m torch.distributed.run \
-            --nproc_per_node=${GPUS_PER_NODE} \
-            --rdzv_endpoint=${MASTER_ADDR}:${MASTER_PORT} \
-            --nnodes=${SLURM_JOB_NUM_NODES} \
-            --node_rank=${SLURM_NODEID} \
-            --rdzv_backend=c10d \
-            /opt/modalities/src/modalities/__main__.py ${MODALITIES_SUBCOMMAND} \
+        export RANK=\$SLURM_PROCID
+        export LOCAL_RANK=\$SLURM_LOCALID
+        export WORLD_SIZE=$SLURM_NTASKS
+        export MASTER_ADDR=${MASTER_ADDR}
+        export MASTER_PORT=${MASTER_PORT}
+        numactl --cpunodebind=\$((SLURM_LOCALID/4)) --membind=\$((SLURM_LOCALID/4)) \
+        python /opt/modalities/src/modalities/__main__.py ${MODALITIES_SUBCOMMAND} \
             --config_file_path ${MODALITIES_CONFIG_IN_CONTAINER} \
             --experiments_root_path /results \
-            --error_log_folder /results \
+            --error_log_folder /results/errors \
             ${LAST_CHECKPOINT_INFO_IN_CONTAINER:+--last_checkpoint_info_file_path ${LAST_CHECKPOINT_INFO_IN_CONTAINER}} \
     " \
     || { echo "Training failed, check logs"; exit 1; }
