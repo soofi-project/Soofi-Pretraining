@@ -61,8 +61,8 @@ def main() -> None:
     config.scheduler.lr_wsd_decay_iters = 23_841
 
     # See paper (arXiv:2512.20848) Sec 2.4. Hyperparameters
-    # config.optimizer.lr = 1e-3  # default in bridge is 1.6e-3
-    # config.optimizer.min_lr = 1e-5  # default in bridge is 1.6e-5
+    config.optimizer.lr = 1e-3  # default in bridge is 1.6e-3
+    config.optimizer.min_lr = 1e-5  # default in bridge is 1.6e-5
 
     # === Logging ===
     config.logger = LoggerConfig(
@@ -86,7 +86,7 @@ def main() -> None:
     checkpoint_dir = f"{experiment_dir}/checkpoints"
     config.checkpoint.save = checkpoint_dir
     config.checkpoint.load = checkpoint_dir
-    config.checkpoint.save_interval = 1000
+    config.checkpoint.save_interval = 500
 
     # === Dataset ===
     datadir = "/data/otc-prod-bucket/preprocessing/preprocessed/Nemotron-CC/tokenized/megatron"
@@ -113,18 +113,18 @@ def main() -> None:
     #     calc_ft_timeouts=True,
     # )
 
-    # config.straggler = StragglerDetectionConfig(
-    #     log_straggler=True,
-    #     straggler_minmax_count=1,
-    #     enable_straggler_on_startup=True,
-    # )
+    config.straggler = StragglerDetectionConfig(
+        log_straggler=True,
+        straggler_minmax_count=1,
+        enable_straggler_on_startup=True,
+    )
 
-    # config.nvrx_straggler = NVRxStragglerDetectionConfig(
-    #     enabled=True,
-    #     calc_relative_gpu_perf=True,
-    #     stop_if_detected=False,
-    #     enable_logging=True,
-    # )
+    config.nvrx_straggler = NVRxStragglerDetectionConfig(
+        enabled=True,
+        calc_relative_gpu_perf=True,
+        stop_if_detected=False,
+        enable_logging=True,
+    )
 
     pretrain(config=config, forward_step_func=forward_step)
 
