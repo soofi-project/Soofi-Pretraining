@@ -40,11 +40,11 @@ def main() -> None:
 
     config.train.global_batch_size = 3072
     # With config.model.seq_length=8192;
-    # 8192 * 3072 = 25,165,824 tokens/step
+    # 8192 * 3072 = 25_165_824 tokens/step
 
     # 3T tokens in training dataset
-    # 3,000,000,000,000 / 25,178,112 ≈ 119,152  # FIXME: different value than above, need to check
-    config.train.train_iters = 119_152
+    # 3_000_000_000_000 / 25_165_824 ≈ 119_209
+    config.train.train_iters = 119_209
     config.train.eval_interval = 1000
     config.train.eval_iters = 4
 
@@ -54,11 +54,11 @@ def main() -> None:
     config.scheduler.lr_decay_style = "WSD" # default in bridge is "cosine" 
     # 8B / 25T = 8e9 / 25e12 = 0.00032 of training tokens
     # warmup tokens for 3T: 0.00032 * 3T = 0.00032 * 3e12 = 9.6e8
-    # warmup iters: 9.6e8 / 25,178,112 ≈ 38.13 → 38
+    # warmup iters: 9.6e8 / 25_165_824 ≈ 38.14 → 38
     config.scheduler.lr_warmup_iters = 38
     # WSD decay length: last 20% of training
-    # 0.2 * 119,152 = 23,830.4 → 23,830
-    config.scheduler.lr_wsd_decay_iters = 23_830
+    # 0.2 * 119_209 = 23,841.8 → 23,841
+    config.scheduler.lr_wsd_decay_iters = 23_841
 
     # See paper (arXiv:2512.20848) Sec 2.4. Hyperparameters
     # config.optimizer.lr = 1e-3  # default in bridge is 1.6e-3
