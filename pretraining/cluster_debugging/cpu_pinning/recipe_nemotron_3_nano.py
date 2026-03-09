@@ -89,7 +89,7 @@ def main(ep_type: EPType, use_mock_data: bool) -> None:
         log_throughput_to_tensorboard=True,
         wandb_entity="soofi-exchange",
         wandb_project="tests_for_pretraining_nemotron-3-nano",
-        wandb_exp_name="pretrain-on-3T",
+        wandb_exp_name=f"{os.getenv("SLURM_JOB_ID", "0")}_pretrain-on-3T",
         wandb_save_dir=f"{experiment_dir}/logs",
     )
 

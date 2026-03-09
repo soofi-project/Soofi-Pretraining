@@ -2,9 +2,8 @@
 """
 Nemotron-3 Nano 100B Pretraining Recipe
 """
-from glob import glob
 import os
-from dotenv import find_dotenv, load_dotenv
+from glob import glob
 
 from megatron.bridge.recipes.nemotronh import nemotron_3_nano_pretrain_config
 from megatron.bridge.training.config import (
@@ -14,11 +13,12 @@ from megatron.bridge.training.config import (
     NVRxStragglerDetectionConfig,
     StragglerDetectionConfig,
 )
+from megatron.bridge.training.flex_dispatcher_backend import (
+    apply_flex_dispatcher_backend,
+    validate_flex_dispatcher_backend,
+)
 from megatron.bridge.training.gpt_step import forward_step
 from megatron.bridge.training.pretrain import pretrain
-
-
-load_dotenv(find_dotenv())
 
 
 def main() -> None:
@@ -32,6 +32,9 @@ def main() -> None:
         # expert_tensor_parallelism=1, # default
         # expert_model_parallelism=8, # default 8
     )
+    apply_flex_dispatcher_backend(config.model, "hybridep")
+    validate_flex_dispatcher_backend(config.model)
+
     # TODO set to reasonable value on B200
     config.train.micro_batch_size = 8
 
@@ -40,7 +43,7 @@ def main() -> None:
     # 8192 * 3072 = 25,165,824 tokens/step
 
     # 3T tokens in training dataset
-    # 3,000,000,000,000 / 25,178,112 ≈ 119,152
+    # 3,000,000,000,000 / 25,178,112 ≈ 119,152  # FIXME: different value than above, need to check
     config.train.train_iters = 119_152
     config.train.eval_interval = 1000
     config.train.eval_iters = 4
@@ -63,19 +66,19 @@ def main() -> None:
 
     # === Logging ===
     config.logger = LoggerConfig(
-        log_interval=50,
+        log_interval=10,
         log_progress=True,
         log_throughput=True,
         log_throughput_to_tensorboard=True,
         log_params_norm=True,
         log_world_size_to_tensorboard=True,
-        log_runtime_to_tensorboard=True, 
+        log_runtime_to_tensorboard=True,
         log_validation_ppl_to_tensorboard=True,
         timing_log_level=0,
         tensorboard_dir=f"{experiment_dir}/logs/tensorboard",
-        wandb_entity="modalities",
+        wandb_entity="soofi-exchange",
         wandb_project="pretrain-nemotron-3",
-        wandb_exp_name="nemotron-3-nano-pretrain-on-3T",
+        wandb_exp_name=f"{os.getenv("SLURM_JOB_ID", "0")}_pretrain-on-3T",
         wandb_save_dir=f"{experiment_dir}/logs",
     )
 
@@ -110,18 +113,18 @@ def main() -> None:
     #     calc_ft_timeouts=True,
     # )
 
-    config.straggler = StragglerDetectionConfig(
-        log_straggler=True,
-        straggler_minmax_count=1,
-        enable_straggler_on_startup=True,
-    )
+    # config.straggler = StragglerDetectionConfig(
+    #     log_straggler=True,
+    #     straggler_minmax_count=1,
+    #     enable_straggler_on_startup=True,
+    # )
 
-    config.nvrx_straggler = NVRxStragglerDetectionConfig(
-        enabled=True,
-        calc_relative_gpu_perf=True,
-        stop_if_detected=False,
-        enable_logging=True,
-    )
+    # config.nvrx_straggler = NVRxStragglerDetectionConfig(
+    #     enabled=True,
+    #     calc_relative_gpu_perf=True,
+    #     stop_if_detected=False,
+    #     enable_logging=True,
+    # )
 
     pretrain(config=config, forward_step_func=forward_step)
 

@@ -6,15 +6,16 @@
 
 #SBATCH --job-name=megatron-bridge-train-nemotron-3-nano
 #SBATCH --partition=all
-#SBATCH --qos=pretrain
+#SBATCH --qos=critical
 #SBATCH --nodes=32
 #SBATCH --ntasks-per-node=8
-#SBATCH --cpus-per-task=28
+##SBATCH --cpus-per-task=27
 #SBATCH --gpus-per-node=8
 #SBATCH --mem=0
-#SBATCH --output=%x-%j.out.log
-#SBATCH --error=%x-%j.err.log
+#SBATCH --output=logs/%x-%j.out.log
+#SBATCH --error=logs/%x-%j.err.log
 #SBATCH --exclusive
+#SBATCH --nodelist=dgx-3nd-07-[14,24,34],dgx-3nd-08-04,dgx-3nd-15-[14,24,34],dgx-3nd-16-[04,14,24,34],dgx-3nd-17-[04,14,24,34],dgx-3nd-18-04,dgx-3nd-08-14,dgx-3nd-18-[14,24,34],dgx-3nd-19-[04,14,24,34],dgx-3nd-20-[04,14,24,34],dgx-3nd-21-[04,14,24,34]
 
 set -Eeuxo pipefail
 sinfo
@@ -59,6 +60,7 @@ HF_HOME_ON_HOST=/data/cache/hf_home
 DATA_DIR_ON_HOST=/data/otc-prod-bucket/preprocessing/preprocessed/Nemotron-CC/tokenized/megatron
 DATA_CACHE_ON_HOST=/data/cache/dataset_indices
 ROOT_HOME_ON_HOST=/data/cache/root_homes_for_containers/01
+USER_HOME_ON_HOST=/data/cache/user_homes_for_containers/$USER/m-bridge_trainings
 
 NEMO_CONTAINER_IMAGE="/data/enroot/images/nemo-26.02.sqsh"
 NCCL_CONTAINER_IMAGE="/data/enroot/images/hpc-benchmarks-25.09.sqsh"
@@ -96,7 +98,7 @@ export TRANSFORMERS_OFFLINE=1
 export HF_HUB_OFFLINE=1
 # export WANDB_MODE=offline
 export WANDB_MODE=online
-# export WANDB_API_KEY="$(cat /home/timm.ruland/dev/SoofiTraining/pretraining/wand_api_key)"
+export WANDB_API_KEY="$(cat /home/timm.ruland/dev/SoofiTraining/pretraining/wand_api_key)"
 export UB_SKIPMC=0
 export HF_HOME="/hf_home"
 
@@ -142,7 +144,10 @@ if [ "$ENABLE_NCCL_TESTS" = true ]; then
         --error="${NCCL_TEST_ERR_LOG_FILE_PATH}" \
         --mpi=pmix \
         --container-image=${NCCL_CONTAINER_IMAGE} \
-        ${TEST_NAME} ${TEST_ARGS}
+        bash -c "\
+          numactl --cpunodebind=\$((SLURM_LOCALID/4)) --membind=\$((SLURM_LOCALID/4)) \
+          ${TEST_NAME} ${TEST_ARGS} \
+        "
 
     echo "✅ COMPLETED NCCL Container TEST ${TEST_NAME}"
 fi
@@ -155,28 +160,37 @@ echo "=========================================="
 echo "Starting Megatron Bridge Training"
 echo "=========================================="
 
+# If USER is root mount the ROOT_HOME_ON_HOST as /root, else mount the USER_HOME_ON_HOST as /home/$USER
+if [ "$USER" = "root" ]; then
+    HOME_MOUNT_SOURCE="${ROOT_HOME_ON_HOST}"
+    HOME_MOUNT_TARGET="/root"
+else
+    HOME_MOUNT_SOURCE="${USER_HOME_ON_HOST}"
+    HOME_MOUNT_TARGET="/home/${USER}"
+fi
+
+mkdir -p "${HOME_MOUNT_SOURCE}"
+
 MASTER_ADDR=$(scontrol show hostnames "$SLURM_JOB_NODELIST" | head -n 1)
 MASTER_PORT=$(( 15000 + SLURM_JOB_ID % 20000 ))
 WORLD_SIZE=$(( SLURM_NNODES * SLURM_NTASKS_PER_NODE ))
 
 
 srun --mpi=pmix \
-    --ntasks=$SLURM_JOB_NUM_NODES \
-    --ntasks-per-node=1 \
     --output="$EXPERIMENT_DIR/logs/slurm-srun-%j.out.log" \
     --error="$EXPERIMENT_DIR/logs/slurm-srun-%j.err.log" \
     --container-image=${NEMO_CONTAINER_IMAGE} \
-    --container-mounts=${EXPERIMENT_DIR}:/results,${HF_HOME_ON_HOST}:/hf_home,${DATA_DIR_ON_HOST}:${DATA_DIR_ON_HOST},${ROOT_HOME_ON_HOST}:/root,${DATA_CACHE_ON_HOST}:/cache/dataset_indices \
-    bash -lc "cd /results && \
-      torchrun \
-        --nproc_per_node=${SLURM_NTASKS_PER_NODE} \
-        --nnodes=${SLURM_JOB_NUM_NODES} \
-        --rdzv_id=${SLURM_JOB_ID} \
-        --rdzv_backend=c10d \
-        --rdzv_endpoint=${MASTER_ADDR}:${MASTER_PORT} \
-        ${RUN_SCRIPT}" \
+    --container-mounts=${EXPERIMENT_DIR}:/results,${HF_HOME_ON_HOST}:/hf_home,${DATA_DIR_ON_HOST}:${DATA_DIR_ON_HOST},${HOME_MOUNT_SOURCE}:${HOME_MOUNT_TARGET},${DATA_CACHE_ON_HOST}:/cache/dataset_indices \
+    bash -lc "\
+      export RANK=\$SLURM_PROCID
+      export LOCAL_RANK=\$SLURM_LOCALID
+      export WORLD_SIZE=$SLURM_NTASKS
+      export MASTER_ADDR=${MASTER_ADDR}
+      export MASTER_PORT=${MASTER_PORT}
+      cd /results && \
+      numactl --cpunodebind=\$((SLURM_LOCALID/4)) --membind=\$((SLURM_LOCALID/4)) \
+      python ${RUN_SCRIPT}" 
     || { echo "Training failed, check logs"; exit 1; }
-    # --cpu-bind=none \
 
 echo "=========================================="
 echo "Job completed at: $(date)"
