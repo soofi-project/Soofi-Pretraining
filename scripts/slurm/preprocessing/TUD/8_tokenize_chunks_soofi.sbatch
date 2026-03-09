@@ -18,12 +18,12 @@ if [[ "$CONTAINER_RUNTIME" != "apptainer" && "$CONTAINER_RUNTIME" != "singularit
   exit 1
 fi
 HF_TOKEN_FILE="${HOME}/.config/huggingface/token" # Optional: Read HF token from a protected file (do NOT hardcode into the script).
-HF_CACHE_DIR="/data/octopus/p_gptx/rrutmann/cache/hf_cache" # Put HF caches somewhere writable and shared
+HF_CACHE_DIR="/data/octopus/p_gptx/rrutmann/cache/huggingface" # Put HF caches somewhere writable and shared
 OUTPUT_BASE="${PIPELINE_OUTPUT_DIR:?PIPELINE_OUTPUT_DIR is not set}"
 
 # Paths inside the container:
-ROOT_DIR=${OUTPUT_BASE}/chunked_sanitized
-OUTPUT_DIR=${OUTPUT_BASE}/chunked_tokenized
+ROOT_DIR=${OUTPUT_BASE}/chunked_shuffled_sanitized
+OUTPUT_DIR=${OUTPUT_BASE}/chunked_tokenized_missing
 mkdir -p "$OUTPUT_DIR"
 
 # Optional HF auth: only error if HF_TOKEN_FILE is set (non-empty) AND missing.

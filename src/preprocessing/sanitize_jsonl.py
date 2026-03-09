@@ -48,6 +48,8 @@ class Stats:
     lines_modified: int = 0
     json_validate_failures: int = 0
     lines_skipped_invalid_json: int = 0
+    lines_skipped_missing_text: int = 0
+    lines_skipped_empty_text: int = 0
 
 
 def parse_args() -> argparse.Namespace:
@@ -128,13 +130,14 @@ def sanitize_jsonl(
                 if sanitized != raw:
                     stats.lines_modified += 1
 
+                parsed_obj = None
                 if validate_json:
                     try:
                         # json.loads accepts bytes and decodes as UTF-8.
-                        json.loads(sanitized)
+                        parsed_obj = json.loads(sanitized)
                     except UnicodeDecodeError:
                         # Fall back to replacement decoding and validate that.
-                        json.loads(sanitized.decode("utf-8", errors="replace"))
+                        parsed_obj = json.loads(sanitized.decode("utf-8", errors="replace"))
                     except json.JSONDecodeError:
                         stats.json_validate_failures += 1
                         if bad_log_handle is not None:
@@ -144,6 +147,15 @@ def sanitize_jsonl(
                             continue
                         if fail_on_invalid_json:
                             raise
+
+                if parsed_obj is not None:
+                    if not isinstance(parsed_obj, dict) or "text" not in parsed_obj:
+                        stats.lines_skipped_missing_text += 1
+                        continue
+                    text_value = parsed_obj.get("text")
+                    if not isinstance(text_value, str) or text_value == "":
+                        stats.lines_skipped_empty_text += 1
+                        continue
 
                 dst.write(sanitized)
                 stats.lines_out += 1
