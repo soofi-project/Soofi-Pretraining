@@ -4,7 +4,7 @@
 # Run Modalities Training with Pyxis (torch.distributed.run)
 # ============================================================================
 
-#SBATCH --job-name=modalities-dense-3b-nemotron-cc
+#SBATCH --job-name=modalities-dense-8b-nemotron-cc
 #SBATCH --partition=all
 #SBATCH --qos=critical
 #SBATCH --nodes=32
@@ -66,8 +66,8 @@ export NUM_OF_HYBRID_EP_RANKS_PER_NVLINK_DOMAIN=8
 # ============================================================================
 
 DATA_ROOT_ON_HOST=/data
-COLD_CONFIG_PATH_ON_HOST=/home/timm.ruland/dev/SoofiTraining/pretraining/soofi_modalities_llama3_3B_Nemotron-CC_3T.yaml
-WARMSTART_CONFIG_PATH_ON_HOST=/home/timm.ruland/dev/SoofiTraining/pretraining/soofi_modalities_llama3_3B_Nemotron-CC_3T_warmstart.yaml
+COLD_CONFIG_PATH_ON_HOST=soofi_llama3_8b_telekom.yaml
+WARMSTART_CONFIG_PATH_ON_HOST=soofi_llama3_8b_warmstart_telekom.yaml
 OUTPUT_ROOT_ON_HOST=/data/results/modalities
 HF_HOME_ON_HOST=/data/cache/hf_home
 ROOT_HOME_ON_HOST=/data/cache/root_homes_for_containers/02
