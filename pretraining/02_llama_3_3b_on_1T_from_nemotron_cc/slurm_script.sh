@@ -187,12 +187,12 @@ mkdir -p "${HOME_MOUNT_SOURCE}"
 LATEST_CHECKPOINT_INFO_ON_HOST=$(find "${EXPERIMENT_DIR}" -type f -path "*/checkpoints/last_checkpoint_info.json" -printf "%T@ %p\n" 2>/dev/null | sort -nr | head -n 1 | awk '{print $2}')
 
 MODALITIES_SUBCOMMAND="run"
-MODALITIES_CONFIG_IN_CONTAINER="/workspace/config_cold.yaml"
+MODALITIES_CONFIG_IN_CONTAINER="/results/config_cold.yaml"
 LAST_CHECKPOINT_INFO_IN_CONTAINER=""
 
 if [[ -n "${LATEST_CHECKPOINT_INFO_ON_HOST}" && -f "${LATEST_CHECKPOINT_INFO_ON_HOST}" ]]; then
   MODALITIES_SUBCOMMAND="warmstart"
-  MODALITIES_CONFIG_IN_CONTAINER="/workspace/config_warmstart.yaml"
+  MODALITIES_CONFIG_IN_CONTAINER="/results/config_warmstart.yaml"
   LAST_CHECKPOINT_INFO_IN_CONTAINER="/workspace/last_checkpoint_info.json"
   echo "Warmstart enabled. Using checkpoint info: ${LATEST_CHECKPOINT_INFO_ON_HOST}"
 else
@@ -214,7 +214,7 @@ else
   install --mode=666 "${WARMSTART_CONFIG_PATH_ON_HOST}" "${EXPERIMENT_DIR}/config_warmstart.yaml"
 fi
 
-CONTAINER_MOUNTS="${DATA_ROOT_ON_HOST}:/data:ro,${COLD_CONFIG_PATH_ON_HOST}:/workspace/config_cold.yaml:ro,${WARMSTART_CONFIG_PATH_ON_HOST}:/workspace/config_warmstart.yaml:ro,${EXPERIMENT_DIR}:/results,${HF_HOME_ON_HOST}:/hf_home,${HOME_MOUNT_SOURCE}:${HOME_MOUNT_TARGET}"
+CONTAINER_MOUNTS="${DATA_ROOT_ON_HOST}:/data:ro,${EXPERIMENT_DIR}:/results,${HF_HOME_ON_HOST}:/hf_home,${HOME_MOUNT_SOURCE}:${HOME_MOUNT_TARGET}"
 if [[ -n "${LATEST_CHECKPOINT_INFO_ON_HOST}" && -f "${LATEST_CHECKPOINT_INFO_ON_HOST}" ]]; then
   CONTAINER_MOUNTS+=",${LATEST_CHECKPOINT_INFO_ON_HOST}:/workspace/last_checkpoint_info.json:ro"
 fi
