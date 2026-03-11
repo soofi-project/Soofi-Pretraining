@@ -83,6 +83,11 @@ if ! [[ "$FILES_PER_JOB" =~ ^[1-9][0-9]*$ ]]; then
   exit 1
 fi
 
+if [[ ! -f "$CONTAINER_IMAGE" ]]; then
+  echo "ERROR: Container image not found at $CONTAINER_IMAGE" >&2
+  exit 1
+fi
+
 if ! [[ "$SHUFFLE_FILES_PER_JOB" =~ ^[1-9][0-9]*$ ]]; then
   echo "ERROR: SHUFFLE_FILES_PER_JOB must be a positive integer (got: $SHUFFLE_FILES_PER_JOB)" >&2
   exit 1
@@ -135,7 +140,7 @@ submit() {
   local jid
   if [[ -n "$dep" ]]; then
     jid="$(sbatch --parsable \
-      --dependency="afterany:${dep}" \
+      --dependency="afterok:${dep}" \
       --output="${PIPELINE_LOG_DIR}/${step_name}_%j.out" \
       --error="${PIPELINE_LOG_DIR}/${step_name}_%j.err" \
       "${nodelist_args[@]}" \

@@ -19,6 +19,7 @@ if [[ "$CONTAINER_RUNTIME" != "apptainer" && "$CONTAINER_RUNTIME" != "singularit
 fi
 HF_TOKEN_FILE="${HOME}/.config/huggingface/token" # Optional: Read HF token from a protected file (do NOT hardcode into the script).
 HF_CACHE_DIR="/data/octopus/p_gptx/rrutmann/cache/huggingface" # Put HF caches somewhere writable and shared
+TOKENIZER_MODEL="nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16"
 OUTPUT_BASE="${PIPELINE_OUTPUT_DIR:?PIPELINE_OUTPUT_DIR is not set}"
 
 # Paths inside the container:
@@ -54,24 +55,18 @@ echo "START TIME: $(date)"
 # Additional bind mounts (-B) can be added for datasets, scratch, etc.
 # Bind TMP_DIR explicitly so the container can read/write it.
 srun "$CONTAINER_RUNTIME" exec \
-  -B $SOOFI_TRAINING_DIR:/opt/SoofiTraining \
+  -B "$SOOFI_TRAINING_DIR:/opt/SoofiTraining" \
   -B "$OUTPUT_BASE:$OUTPUT_BASE" \
-  -B $HF_CACHE_DIR:$HF_CACHE_DIR \
+  -B "$HF_CACHE_DIR:$HF_CACHE_DIR" \
   "$CONTAINER_IMAGE" \
-  bash -lc "
-    set -euo pipefail
-
-    SANITIZED_FILE='${ROOT_DIR}/chunk_${SLURM_ARRAY_TASK_ID}.sanitized.jsonl'
-
-    /opt/venv/bin/python3 /opt/megatron-lm/tools/preprocess_data.py \
-      --input \"\$SANITIZED_FILE\" \
-        --output-prefix ${OUTPUT_DIR}/chunk_${SLURM_ARRAY_TASK_ID} \
-        --tokenizer-type HuggingFaceTokenizer \
-        --tokenizer-model nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16 \
-        --log-interval 10000 \
-        --workers ${SLURM_CPUS_PER_TASK} \
-        --append-eod
-  "
+  /opt/venv/bin/python3 /opt/megatron-lm/tools/preprocess_data.py \
+    --input "${ROOT_DIR}/chunk_${SLURM_ARRAY_TASK_ID}.sanitized.jsonl" \
+    --output-prefix "${OUTPUT_DIR}/chunk_${SLURM_ARRAY_TASK_ID}" \
+    --tokenizer-type HuggingFaceTokenizer \
+    --tokenizer-model "$TOKENIZER_MODEL" \
+    --log-interval 10000 \
+    --workers "${SLURM_CPUS_PER_TASK}" \
+    --append-eod
 
 echo "END TIME: $(date)"
 echo "=== FINISHED ==="

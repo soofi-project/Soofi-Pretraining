@@ -108,6 +108,12 @@ def parse_args() -> argparse.Namespace:
         default=None,  # override; if unset, fall back to --workers
         help="Parallel workers for concatenation (per chunk). Defaults to --workers when omitted.",
     )
+    p.add_argument(
+        "--split-strategy",
+        default="round_robin",
+        choices=["round_robin", "exact"],
+        help="How to split lines into chunks: 'round_robin' or 'exact' (two-pass equal-size chunks per file).",
+    )
     return p.parse_args()
 
 
@@ -279,6 +285,7 @@ def main() -> None:
     num_chunks = args.num_chunks
     workers = args.workers
     concat_workers = workers if args.concat_workers is None else args.concat_workers
+    split_strategy = args.split_strategy
 
     if not file_list.is_file():
         raise SystemExit(f"File list '{file_list}' not found")
@@ -323,7 +330,7 @@ def main() -> None:
             initargs=(tmp_dir, num_chunks),
         ) as ex:
             futures = [
-                ex.submit(process_file, rel, str(root_dir), num_chunks, "round_robin")
+                ex.submit(process_file, rel, str(root_dir), num_chunks, split_strategy)
                 for rel in items
             ]
             for f in as_completed(futures):

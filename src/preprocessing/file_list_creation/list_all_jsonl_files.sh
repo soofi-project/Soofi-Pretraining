@@ -33,7 +33,15 @@ fi
 ROOT_DIR="$1"
 OUTPUT_FILE="$2"
 
-mkdir -p "$(dirname "$OUTPUT_FILE")"
+START_DIR="$(pwd)"
+
+# Resolve output file path- if it's absolute, use as is; if it's relative, resolve it against the caller's current working directory
+case "$OUTPUT_FILE" in
+    /*) OUTPUT_PATH="$OUTPUT_FILE" ;;
+    *) OUTPUT_PATH="$START_DIR/$OUTPUT_FILE" ;;
+esac
+
+mkdir -p "$(dirname "$OUTPUT_PATH")"
 
 # Navigate to the target directory
 if cd "$ROOT_DIR"; then
@@ -44,10 +52,19 @@ else
 fi
 
 # Find all .jsonl files and save the relative paths to the output file
-find . -type f -name "*.jsonl" -print0 | tr '\0' '\n' > "$OUTPUT_FILE"
-if [ $? -eq 0 ]; then
-    echo "File list saved to $OUTPUT_FILE"
-else
-    echo "Error: Failed to save file list to $OUTPUT_FILE" >&2
+TMP_NULL_LIST="$(mktemp)"
+
+if ! find . -type f -name "*.jsonl" -print0 > "$TMP_NULL_LIST"; then
+    echo "Error: find failed (possible permission issue)" >&2
+    rm -f "$TMP_NULL_LIST"
     exit 1
 fi
+
+if ! tr '\0' '\n' < "$TMP_NULL_LIST" > "$OUTPUT_PATH"; then
+    echo "Error: Failed to write file list to $OUTPUT_PATH" >&2
+    rm -f "$TMP_NULL_LIST"
+    exit 1
+fi
+
+rm -f "$TMP_NULL_LIST"
+echo "File list saved to $OUTPUT_PATH"

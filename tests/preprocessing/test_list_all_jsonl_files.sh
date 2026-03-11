@@ -33,4 +33,32 @@ if [[ "$expected" != "$actual" ]]; then
   exit 1
 fi
 
+# Regression test: relative output path should be resolved from caller cwd,
+# not from inside ROOT after the script does cd "$ROOT".
+WORK_DIR="$ROOT/work"
+mkdir -p "$WORK_DIR"
+pushd "$WORK_DIR" >/dev/null
+
+REL_OUT="rel/out_relative.txt"
+bash "$SCRIPT_DIR/../../src/preprocessing/file_list_creation/list_all_jsonl_files.sh" "$ROOT" "$REL_OUT" >/dev/null
+
+if [[ ! -f "$WORK_DIR/$REL_OUT" ]]; then
+  echo "FAIL: relative output file not created in caller cwd"
+  popd >/dev/null
+  exit 1
+fi
+
+actual_rel=$(sort "$WORK_DIR/$REL_OUT")
+if [[ "$expected" != "$actual_rel" ]]; then
+  echo "FAIL: relative output mismatch"
+  echo "Expected:"
+  echo "$expected"
+  echo "Actual:"
+  echo "$actual_rel"
+  popd >/dev/null
+  exit 1
+fi
+
+popd >/dev/null
+
 echo "PASS: list_all_jsonl_files"

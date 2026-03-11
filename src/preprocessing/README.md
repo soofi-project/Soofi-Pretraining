@@ -5,7 +5,7 @@ The process involves the following steps:
 
 1. Get a list of all files present in the raw data dumps (or a subset of it)
 2. Shuffle each jsonl-file individually
-3. Determine the number of chunks and take sequential chunk of size (|file| // num_chunks) documents from each shuffled file
+3. Determine the number of chunks and distribute lines from each shuffled file across chunks (round-robin by default)
 4. Merge the chunk files of the different workers
 5. Create a file list for the chunk files, this is used in step 6
 6. Shuffle the chunk files
@@ -36,7 +36,7 @@ The final folder structure will look like this:
 ```
 
 ## 1. Generate the global file list
-In the first step, we create a absolute file path list of all JSONL files in the raw data folder and its subfolders. The resulting file list looks like
+In the first step, we create a relative file path list of all JSONL files in the raw data folder and its subfolders. The resulting file list looks like
 
 ```
 /path/to/soofi_data/stack_v1.2/stack_dedup_v1.2_01419_xx.jsonl
@@ -78,7 +78,9 @@ sh shuffle_jsonl_files.sh file_list.txt /path/to/soofi_data /path/to/shuffled_so
 
 ## 3. Create chunks
 
-We read a sequential chunk of size (|file| // num_chunks) documents from each shuffled file and shuffle each chunk before writing it to disk.
+By default, `create_chunks.py` uses `round_robin` splitting: line `i` of each input file is appended to chunk `(i % num_chunks)`. This keeps chunk sizes balanced without a second read pass per file.
+
+If you want contiguous, per-file chunk ranges instead, use `--split-strategy exact`.
 
 ```bash
 NUM_CHUNKS=4
@@ -92,6 +94,7 @@ python3 create_chunks.py \
     --num_chunks $NUM_CHUNKS \
     --workers $WORKERS \
     --concat-workers $CONCAT_WORKERS \
+    --split-strategy round_robin \
     --tmp-dir /path/to/tmp/dir
 ```
 

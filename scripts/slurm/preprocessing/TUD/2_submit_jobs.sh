@@ -38,13 +38,13 @@ if ! [[ "$SHUFFLE_FILES_PER_JOB" =~ ^[1-9][0-9]*$ ]]; then
   exit 1
 fi
 
-GIB=1000000000 # 1 gigabyte = 1000^3 bytes
+GB=1000000000 # 1 gigabyte = 1000^3 bytes
 
 jobids=()
 
 # Collect valid file-list line indices and each file's rounded GiB size.
 line_indices=()
-size_gib_by_index=()
+size_gb_by_index=()
 
 line_no=0
 while IFS= read -r filepath || [[ -n "$filepath" ]]; do
@@ -64,10 +64,10 @@ while IFS= read -r filepath || [[ -n "$filepath" ]]; do
   fi
 
   size_bytes=$(stat -c '%s' "$input_path")
-  size_gib=$(( (size_bytes + GIB - 1) / GIB ))  # ceil(size_bytes / GiB)
+  size_gb=$(( (size_bytes + GB - 1) / GB ))  # ceil(size_bytes / GiB)
 
   line_indices+=("$line_no")
-  size_gib_by_index+=("$size_gib")
+  size_gb_by_index+=("$size_gb")
 done < "$FILE_LIST"
 
 total_valid="${#line_indices[@]}"
@@ -90,12 +90,12 @@ for ((start=0; start<total_valid; start+=SHUFFLE_FILES_PER_JOB)); do
     end=$total_valid
   fi
 
-  max_size_gib=0
+  max_size_gb=0
   indices_csv=""
   for ((i=start; i<end; i++)); do
-    current_size="${size_gib_by_index[$i]}"
-    if (( current_size > max_size_gib )); then
-      max_size_gib=$current_size
+    current_size="${size_gb_by_index[$i]}"
+    if (( current_size > max_size_gb )); then
+      max_size_gb=$current_size
     fi
 
     if [[ -z "$indices_csv" ]]; then
@@ -105,11 +105,11 @@ for ((start=0; start<total_valid; start+=SHUFFLE_FILES_PER_JOB)); do
     fi
   done
 
-  mem_gb=$(( max_size_gib + OVERHEAD_GB ))
+  mem_gb=$(( max_size_gb + OVERHEAD_GB ))
   (( mem_gb < MIN_MEM_GB )) && mem_gb=$MIN_MEM_GB
 
   batch_idx=$((batch_idx + 1))
-  echo "Submitting batch=$batch_idx lines=${indices_csv} max_file=${max_size_gib}GiB mem=${mem_gb}G"
+  echo "Submitting batch=$batch_idx lines=${indices_csv} max_file=${max_size_gb}GiB mem=${mem_gb}G"
 
   jid="$(sbatch --parsable \
     --mem="${mem_gb}G" \

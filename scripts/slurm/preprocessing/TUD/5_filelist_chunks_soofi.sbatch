@@ -25,13 +25,11 @@ echo "START TIME: $(date)"
 # Launch the job via srun; Apptainer provides GPUs with --nv.
 # Additional bind mounts (-B) can be added for datasets, scratch, etc.
 srun "$CONTAINER_RUNTIME" exec \
-  -B $SOOFI_TRAINING_DIR:/opt/SoofiTraining \
+  -B "$SOOFI_TRAINING_DIR:/opt/SoofiTraining" \
   -B "$DATA_DIR:$DATA_DIR" \
   "$CONTAINER_IMAGE" \
-  bash -lc "
-    cd /opt/SoofiTraining/src/preprocessing
-    sh file_list_creation/list_all_jsonl_files.sh ${DATA_DIR} ${DATA_DIR}/chunk_file_list.txt
-  "
+  sh /opt/SoofiTraining/src/preprocessing/file_list_creation/list_all_jsonl_files.sh \
+    "$DATA_DIR" "${DATA_DIR}/chunk_file_list.txt"
 
 echo "END TIME: $(date)"
 echo "=== FINISHED ==="

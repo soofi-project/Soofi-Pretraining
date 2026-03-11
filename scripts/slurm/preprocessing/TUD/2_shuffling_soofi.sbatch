@@ -66,23 +66,16 @@ echo "Processing LINE_INDICES=${TASK_LINE_INDICES[*]}"
 unset SLURM_MEM_PER_CPU || true
 unset SLURM_MEM_PER_GPU || true
 
-srun "$CONTAINER_RUNTIME" exec \
-  -B "${SOOFI_TRAINING_DIR}:/opt/SoofiTraining" \
-  -B "${ROOT_DIR}:${ROOT_DIR}" \
-  -B "${OUTPUT_DIR}:${OUTPUT_DIR}" \
-  -B "${FILE_LIST}:${FILE_LIST}" \
-  "${CONTAINER_IMAGE}" \
-  bash -lc '
-    set -euo pipefail
-    FILE_LIST="$1"
-    ROOT_DIR="$2"
-    OUTPUT_DIR="$3"
-    shift 3
-    cd /opt/SoofiTraining/src/preprocessing
-    for idx in "$@"; do
-      sh shuffle_jsonl_files.sh "$FILE_LIST" "$ROOT_DIR" "$OUTPUT_DIR" "$idx"
-    done
-  ' _ "$FILE_LIST" "$ROOT_DIR" "$OUTPUT_DIR" "${TASK_LINE_INDICES[@]}"
+for idx in "${TASK_LINE_INDICES[@]}"; do
+  srun "$CONTAINER_RUNTIME" exec \
+    -B "${SOOFI_TRAINING_DIR}:/opt/SoofiTraining" \
+    -B "${ROOT_DIR}:${ROOT_DIR}" \
+    -B "${OUTPUT_DIR}:${OUTPUT_DIR}" \
+    -B "${FILE_LIST}:${FILE_LIST}" \
+    "${CONTAINER_IMAGE}" \
+    sh /opt/SoofiTraining/src/preprocessing/shuffle_jsonl_files.sh \
+      "$FILE_LIST" "$ROOT_DIR" "$OUTPUT_DIR" "$idx"
+done
 
 echo "END TIME: $(date)"
 echo "=== FINISHED ==="

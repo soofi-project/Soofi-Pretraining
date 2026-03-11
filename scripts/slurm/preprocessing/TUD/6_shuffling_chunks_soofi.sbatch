@@ -29,16 +29,12 @@ export OMP_NUM_THREADS=$SLURM_CPUS_PER_TASK
 
 echo "START TIME: $(date)"
 
-# Launch the job via srun; Singularity provides GPUs with --nv.
-# Additional bind mounts (-B) can be added for datasets, scratch, etc.
 srun "$CONTAINER_RUNTIME" exec \
-  -B $SOOFI_TRAINING_DIR:/opt/SoofiTraining \
+  -B "$SOOFI_TRAINING_DIR:/opt/SoofiTraining" \
   -B "$OUTPUT_BASE:$OUTPUT_BASE" \
   "$CONTAINER_IMAGE" \
-  bash -lc "
-    cd /opt/SoofiTraining/src/preprocessing
-    sh shuffle_jsonl_files.sh "$FILE_LIST" "$ROOT_DIR" "$OUTPUT_DIR" "$SLURM_ARRAY_TASK_ID"
-  "
+  sh /opt/SoofiTraining/src/preprocessing/shuffle_jsonl_files.sh \
+    "$FILE_LIST" "$ROOT_DIR" "$OUTPUT_DIR" "$SLURM_ARRAY_TASK_ID"
 
 echo "END TIME: $(date)"
 echo "=== FINISHED ==="

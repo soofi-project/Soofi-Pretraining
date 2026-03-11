@@ -53,23 +53,20 @@ TMP_DIR="${TASK_OUT_DIR}/tmp"
 mkdir -p "$TMP_DIR"
 
 srun "$CONTAINER_RUNTIME" exec \
-  -B $SOOFI_TRAINING_DIR:/opt/SoofiTraining \
+  -B "$SOOFI_TRAINING_DIR:/opt/SoofiTraining" \
   -B "$INPUT_DIR:$INPUT_DIR" \
   -B "$OUTPUT_BASE:$OUTPUT_BASE" \
   "$CONTAINER_IMAGE" \
-  bash -lc "
-    cd /opt/SoofiTraining/src/preprocessing
-    python3 create_chunks.py \
-      --file_list ${OUTPUT_BASE}/file_list.txt \
-      --file-list-start $FILE_LIST_START \
-      --file-list-end $FILE_LIST_END \
-      --root_dir ${OUTPUT_BASE}/shuffled \
-      --output_dir ${TASK_OUT_DIR} \
-      --num_chunks $NUM_CHUNKS \
-      --workers $WORKERS \
-      --concat-workers $CONCAT_WORKERS \
-      --tmp-dir ${TMP_DIR}
-  "
+  python3 /opt/SoofiTraining/src/preprocessing/create_chunks.py \
+    --file_list "${OUTPUT_BASE}/file_list.txt" \
+    --file-list-start "$FILE_LIST_START" \
+    --file-list-end "$FILE_LIST_END" \
+    --root_dir "${OUTPUT_BASE}/shuffled" \
+    --output_dir "${TASK_OUT_DIR}" \
+    --num_chunks "$NUM_CHUNKS" \
+    --workers "$WORKERS" \
+    --concat-workers "$CONCAT_WORKERS" \
+    --tmp-dir "${TMP_DIR}"
 
 echo "END TIME: $(date)"
 echo "=== FINISHED ==="

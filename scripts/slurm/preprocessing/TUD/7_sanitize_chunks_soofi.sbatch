@@ -2,8 +2,8 @@
 #SBATCH --nodes=1
 #SBATCH --tasks-per-node=1
 #SBATCH --cpus-per-task=8
-#SBATCH --time=168:00:00
-#SBATCH --mem=250G
+#SBATCH --time=06:00:00
+#SBATCH --mem=20G
 #SBATCH --output=/home/richard.rutmann/logs/soofi_preprocessing/7_sanitize_chunks_%j.out
 #SBATCH --error=/home/richard.rutmann/logs/soofi_preprocessing/7_sanitize_chunks_%j.err
 #SBATCH --array=0-19
@@ -21,7 +21,7 @@ fi
 
 # Paths inside the container:
 ROOT_DIR=${OUTPUT_BASE}/chunked_shuffled
-OUTPUT_DIR=${OUTPUT_BASE}/chunked_sanitized
+OUTPUT_DIR=${OUTPUT_BASE}/chunked_sanitized_missing
 mkdir -p "$OUTPUT_DIR"
 
 SANITIZE_LOG_DIR="${OUTPUT_DIR}/sanitize_logs"
@@ -30,23 +30,16 @@ mkdir -p "$SANITIZE_LOG_DIR"
 echo "START TIME: $(date)"
 
 srun "$CONTAINER_RUNTIME" exec \
-  -B $SOOFI_TRAINING_DIR:/opt/SoofiTraining \
+  -B "$SOOFI_TRAINING_DIR:/opt/SoofiTraining" \
   -B "$OUTPUT_BASE:$OUTPUT_BASE" \
   "$CONTAINER_IMAGE" \
-  bash -lc "
-    set -euo pipefail
-
-    IN_FILE='${ROOT_DIR}/chunk_${SLURM_ARRAY_TASK_ID}.jsonl'
-    SANITIZED_FILE='${OUTPUT_DIR}/chunk_${SLURM_ARRAY_TASK_ID}.sanitized.jsonl'
-
-    /opt/venv/bin/python3 /opt/SoofiTraining/src/preprocessing/sanitize_jsonl.py \
-      --input \"\$IN_FILE\" \
-      --output \"\$SANITIZED_FILE\" \
-      --stats-json '${SANITIZE_LOG_DIR}/chunk_${SLURM_ARRAY_TASK_ID}.stats.json' \
-      --validate-json \
-      --bad-lines-log '${SANITIZE_LOG_DIR}/chunk_${SLURM_ARRAY_TASK_ID}.bad_lines.txt' \
-      --skip-invalid-json
-  "
+  /opt/venv/bin/python3 /opt/SoofiTraining/src/preprocessing/sanitize_jsonl.py \
+    --input "${ROOT_DIR}/chunk_${SLURM_ARRAY_TASK_ID}.jsonl" \
+    --output "${OUTPUT_DIR}/chunk_${SLURM_ARRAY_TASK_ID}.sanitized.jsonl" \
+    --stats-json "${SANITIZE_LOG_DIR}/chunk_${SLURM_ARRAY_TASK_ID}.stats.json" \
+    --validate-json \
+    --bad-lines-log "${SANITIZE_LOG_DIR}/chunk_${SLURM_ARRAY_TASK_ID}.bad_lines.txt" \
+    --skip-invalid-json
 
 echo "END TIME: $(date)"
 echo "=== FINISHED ==="
