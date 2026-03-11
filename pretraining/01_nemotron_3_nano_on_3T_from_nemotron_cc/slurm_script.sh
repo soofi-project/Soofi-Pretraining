@@ -100,9 +100,15 @@ export TRANSFORMERS_OFFLINE=1
 export HF_HUB_OFFLINE=1
 # export WANDB_MODE=offline
 export WANDB_MODE=online
-export WANDB_API_KEY="$(cat /home/timm.ruland/dev/SoofiTraining/pretraining/wand_api_key)"
 export UB_SKIPMC=0
 export HF_HOME="/hf_home"
+
+# If W&B is used in online mode, check if the API key is set, otherwise exit with an error.
+if [ "$WANDB_MODE" = "online" ] && [ -z "$WANDB_API_KEY" ]; then
+    echo "Error: WANDB_MODE is set to online but WANDB_API_KEY is not set."
+    echo "Please set the WANDB_API_KEY environment variable to use W&B in online mode."
+    exit 1
+fi
 
 # Proxy setup
 export HTTP_PROXY='http://10.130.0.8:3128/'

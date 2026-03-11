@@ -114,9 +114,6 @@ export HTTPS_PROXY='http://10.130.0.8:3128/'
 export http_proxy='http://10.130.0.8:3128/'
 export https_proxy='http://10.130.0.8:3128/'
 
-# export WANDB_API_KEY="$(cat /home/richard.rutmann/wand_api_key)"
-export WANDB_API_KEY="$(cat /home/timm.ruland/dev/SoofiTraining/pretraining/wand_api_key)"
-
 # NCCL environment variables
 # export TORCH_NCCL_ASYNC_ERROR_HANDLING=1
 # export NCCL_ASYNC_ERROR_HANDLING=1
@@ -127,12 +124,12 @@ mkdir -p "${NCCL_DEBUG_LOG_DIR1}"
 export NCCL_DEBUG_FILE="${NCCL_DEBUG_LOG_DIR1}/nccl_debug.%h.%p.log"
 
 # ============================================================================
-# NCCL TESTS (Pyxis container override)
+# NCCL TESTS
 # ============================================================================
 
 if [ "$ENABLE_NCCL_TESTS" = true ]; then
     echo "=========================================="
-    echo "Starting NCCL Tests (Pyxis)"
+    echo "Starting NCCL Tests"
     echo "=========================================="
 
     TEST_NAME="all_reduce_perf_mpi"
@@ -172,7 +169,8 @@ echo "Starting Modalities Training"
 echo "=========================================="
 
 
-# If USER is root mount the ROOT_HOME_ON_HOST as /root, else mount the USER_HOME_ON_HOST as /home/$USER
+# If USER is root mount the ROOT_HOME_ON_HOST as /root,
+# else mount the USER_HOME_ON_HOST as /home/$USER
 if [ "$USER" = "root" ]; then
     HOME_MOUNT_SOURCE="${ROOT_HOME_ON_HOST}"
     HOME_MOUNT_TARGET="/root"
@@ -187,11 +185,13 @@ mkdir -p "${HOME_MOUNT_SOURCE}"
 LATEST_CHECKPOINT_INFO_ON_HOST=$(find "${EXPERIMENT_DIR}" -type f -path "*/checkpoints/last_checkpoint_info.json" -printf "%T@ %p\n" 2>/dev/null | sort -nr | head -n 1 | awk '{print $2}')
 
 MODALITIES_SUBCOMMAND="run"
+MODALITIES_CONFIG_ON_HOST="${EXPERIMENT_DIR}/config_cold.yaml"
 MODALITIES_CONFIG_IN_CONTAINER="/results/config_cold.yaml"
 LAST_CHECKPOINT_INFO_IN_CONTAINER=""
 
 if [[ -n "${LATEST_CHECKPOINT_INFO_ON_HOST}" && -f "${LATEST_CHECKPOINT_INFO_ON_HOST}" ]]; then
   MODALITIES_SUBCOMMAND="warmstart"
+  MODALITIES_CONFIG_ON_HOST="${EXPERIMENT_DIR}/config_warmstart.yaml"
   MODALITIES_CONFIG_IN_CONTAINER="/results/config_warmstart.yaml"
   LAST_CHECKPOINT_INFO_IN_CONTAINER="/workspace/last_checkpoint_info.json"
   echo "Warmstart enabled. Using checkpoint info: ${LATEST_CHECKPOINT_INFO_ON_HOST}"
@@ -200,7 +200,7 @@ else
 fi
 
 if [[ "${MODALITIES_SUBCOMMAND}" == "run" ]]; then
-  install --mode=666 "${COLD_CONFIG_PATH_ON_HOST}" "${EXPERIMENT_DIR}/config_cold.yaml"
+  install --mode=666 "${COLD_CONFIG_PATH_ON_HOST}" "${MODALITIES_CONFIG_ON_HOST}"
 else
   if [[ -f "${EXPERIMENT_DIR}/config_warmstart.yaml" ]]; then
     NEXT_WARMSTART_INDEX=$(ls -1 "${EXPERIMENT_DIR}"/config_warmstart_*.yaml 2>/dev/null | sed -E 's/.*config_warmstart_([0-9]+)\.yaml/\1/' | sort -n | tail -n 1 || true)
@@ -211,7 +211,15 @@ else
     fi
     mv "${EXPERIMENT_DIR}/config_warmstart.yaml" "${EXPERIMENT_DIR}/config_warmstart_${NEXT_WARMSTART_INDEX}.yaml"
   fi
-  install --mode=666 "${WARMSTART_CONFIG_PATH_ON_HOST}" "${EXPERIMENT_DIR}/config_warmstart.yaml"
+  install --mode=666 "${WARMSTART_CONFIG_PATH_ON_HOST}" "${MODALITIES_CONFIG_ON_HOST}/config_warmstart.yaml"
+fi
+
+if grep -E '^\s*mode:\s*ONLINE\s*$' "${MODALITIES_CONFIG_ON_HOST}" >/dev/null; then
+    if [ -z "$WANDB_API_KEY" ]; then
+        echo "Error: WANDB_MODE is set to online in the config file but WANDB_API_KEY is not set."
+        echo "Please set the WANDB_API_KEY environment variable to use W&B in online mode."
+        exit 1
+    fi
 fi
 
 CONTAINER_MOUNTS="${DATA_ROOT_ON_HOST}:/data:ro,${EXPERIMENT_DIR}:/results,${HF_HOME_ON_HOST}:/hf_home,${HOME_MOUNT_SOURCE}:${HOME_MOUNT_TARGET}"
