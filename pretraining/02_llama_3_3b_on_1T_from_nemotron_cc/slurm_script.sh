@@ -211,7 +211,7 @@ else
     fi
     mv "${EXPERIMENT_DIR}/config_warmstart.yaml" "${EXPERIMENT_DIR}/config_warmstart_${NEXT_WARMSTART_INDEX}.yaml"
   fi
-  install --mode=666 "${WARMSTART_CONFIG_PATH_ON_HOST}" "${MODALITIES_CONFIG_ON_HOST}/config_warmstart.yaml"
+  install --mode=666 "${WARMSTART_CONFIG_PATH_ON_HOST}" "${MODALITIES_CONFIG_ON_HOST}"
 fi
 
 if grep -E '^\s*mode:\s*ONLINE\s*$' "${MODALITIES_CONFIG_ON_HOST}" >/dev/null; then
