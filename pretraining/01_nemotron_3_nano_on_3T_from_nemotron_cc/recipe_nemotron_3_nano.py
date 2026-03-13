@@ -115,18 +115,18 @@ def main() -> None:
     #     calc_ft_timeouts=True,
     # )
 
-    config.straggler = StragglerDetectionConfig(
-        log_straggler=True,
-        straggler_minmax_count=1,
-        enable_straggler_on_startup=True,
-    )
+    # config.straggler = StragglerDetectionConfig(
+    #     log_straggler=True,
+    #     straggler_minmax_count=1,
+    #     enable_straggler_on_startup=True,
+    # )
 
-    config.nvrx_straggler = NVRxStragglerDetectionConfig(
-        enabled=True,
-        calc_relative_gpu_perf=True,
-        stop_if_detected=False,
-        enable_logging=True,
-    )
+    # config.nvrx_straggler = NVRxStragglerDetectionConfig(
+    #     enabled=True,
+    #     calc_relative_gpu_perf=True,
+    #     stop_if_detected=False,
+    #     enable_logging=True,
+    # )
 
     pretrain(config=config, forward_step_func=forward_step)
 
