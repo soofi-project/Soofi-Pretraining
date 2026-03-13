@@ -5,7 +5,7 @@ Nemotron-3 Super 100B Pretraining Recipe
 import os
 from glob import glob
 
-from megatron.bridge.recipes.nemotronh import nemotron_3_super_pretrain_config
+from megatron.bridge.recipes.nemotronh.nemotron_3_super import nemotron_3_super_pretrain_config
 from megatron.bridge.training.config import (
     FaultToleranceConfig,
     InProcessRestartConfig,
