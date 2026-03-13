@@ -1,4 +1,4 @@
-ARG BASE_IMAGE=nvcr.io/nvidia/nemo:26.02
+ARG BASE_IMAGE=nvcr.io/nvidia/nemo:26.02.nemotron_3_super
 FROM ${BASE_IMAGE}
 
 # ---- Upgrade NCCL version ----
