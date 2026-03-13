@@ -95,8 +95,10 @@ def main() -> None:
     # Test for a bit more than 100M tokens which is about 0.003333% of 3T tokens
     config.dataset.split = "99.996,0.004,0"
 
-    # dataset_cache_path = "/cache/dataset_indice/nemotron-3-nano_on_3T"
-    # config.dataset.path_to_cache = dataset_cache_path
+    # TODO test additional optimization flags
+    # config.model.moe_router_force_load_balancing = True
+    # config.model.cuda_graph_impl = "transformer_engine"
+    # config.model.cuda_graph_scope = ["mamba", "attn"]
 
     # === Resilience Configuration ===
     # config.inprocess_restart = InProcessRestartConfig(
