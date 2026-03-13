@@ -21,8 +21,7 @@ def main() -> None:
     config.model.vocab_size = VOCAB_SIZE
     config.tokenizer.vocab_size = VOCAB_SIZE
 
-    # TODO set to reasonable value on B200
-    config.train.micro_batch_size = 4 # FIXME
+    config.train.micro_batch_size = 4 
 
     config.train.global_batch_size = 512 # default 512 
     # With config.model.seq_length=8192;
