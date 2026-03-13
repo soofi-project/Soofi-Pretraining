@@ -18,6 +18,7 @@
 ##SBATCH --array=0-4
 
 set -Eeuxo pipefail
+echo "Script parameters: $@"
 sinfo
 
 ########### added by ms
