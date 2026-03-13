@@ -5,7 +5,7 @@ Nemotron-3 Super 100B Pretraining Recipe
 import os
 from glob import glob
 
-from megatron.bridge.recipes.nemotronh import nemotron_3_super
+from megatron.bridge.recipes.nemotronh import nemotron_3_super_pretrain_config
 from megatron.bridge.training.config import (
     FaultToleranceConfig,
     InProcessRestartConfig,
@@ -24,7 +24,7 @@ from megatron.bridge.training.pretrain import pretrain
 def main() -> None:
     experiment_dir = "/results"
 
-    config = nemotron_3_super(
+    config = nemotron_3_super_pretrain_config(
         # tensor_model_parallel_size=4, # default 4
         # pipeline_model_parallel_size=1,
         # context_parallel_size=1, # default
