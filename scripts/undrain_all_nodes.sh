@@ -7,7 +7,8 @@ if [ "$1" == "--dry-run" ]; then
     echo ""
 fi
 
-drained_nodes=$(sudo sinfo -h -t drain -o "%N")
+node_ignore_list="dgx-3nd-05-24 dgx-3nc-04-34 dgx-3nc-04-24"
+drained_nodes=$(sinfo -h -t drain,drng -o "%N" | tr ',' '\n' | grep -v -x -F -f <(printf '%s\n' $node_ignore_list) | paste -sd, -)
 
 if [ -z "$drained_nodes" ]; then
     echo "No drained nodes found."
@@ -15,7 +16,7 @@ if [ -z "$drained_nodes" ]; then
 fi
 
 echo "Found drained nodes: $drained_nodes"
-expanded_nodes=$(sudo scontrol show hostnames "$drained_nodes")
+expanded_nodes=$(scontrol show hostnames "$drained_nodes")
 
 for node in $expanded_nodes; do
     if [ "$DRY_RUN" = true ]; then
