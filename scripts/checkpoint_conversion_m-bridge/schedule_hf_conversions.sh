@@ -147,7 +147,6 @@ for checkpoint_dir_name in "${checkpoint_dirs[@]}"; do
 
   last_submitted=$iteration
   submitted_any=true
-  exit 0 # TODO: remove this when we want to submit multiple in one go
 done
 
 if [[ "$submitted_any" != "true" ]]; then

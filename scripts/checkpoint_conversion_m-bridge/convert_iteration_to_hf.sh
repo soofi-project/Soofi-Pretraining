@@ -5,21 +5,22 @@
 #SBATCH --qos=small
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
-#SBATCH --cpus-per-task=32
+##SBATCH --cpus-per-task=32
 #SBATCH --gpus-per-node=8
 #SBATCH --mem=0
-#SBATCH --time=02:00:00
+#SBATCH --exclusive
+#SBATCH --time=04:00:00
 #SBATCH --output=/data/results/hf_exports/logs/%x-%j.out.log
 ##SBATCH --error=/data/results/hf_exports/logs/%x-%j.err.log
 
 set -Eeuxo pipefail
 
-# trap "bash teams_alert.sh" ERR
+trap "bash teams_alert.sh" ERR
 
 usage() {
   cat <<'USAGE'
 Usage:
-  sbatch convert_iteration_to_hf.slurm <input_path> <output_path> <iteration> [hf_model_id]
+  sbatch convert_iteration_to_hf.sh <input_path> <output_path> <iteration> [hf_model_id]
 
 Arguments:
   input_path   Checkpoint root containing iter_<iteration> directories.
@@ -28,12 +29,19 @@ Arguments:
   hf_model_id  Optional. Falls back to HF_MODEL_ID if omitted.
 
 Environment variables:
-  NEMO_CONTAINER_IMAGE  Container image used for conversion.
-                        Default: /data/enroot/images/nemo-26.02.sqsh
-  HF_HOME_ON_HOST       Host path mounted into the container as /hf_home.
-                        Default: /data/cache/hf_home
-  HF_MODEL_ID           Default HF model id if not passed as the 4th argument.
-  STRICT_EXPORT         Set to true to pass --strict to the converter.
+  NEMO_CONTAINER_IMAGE   Container image used for conversion.
+                         Default: /data/enroot/images/nemo-26.02.sqsh
+  HF_HOME_ON_HOST        Host path mounted into the container as /hf_home.
+                         Default: /data/cache/hf_home
+  HF_MODEL_ID            Default HF model id if not passed as the 4th argument.
+  STRICT_EXPORT          Set to true to pass --strict to the converter.
+  TORCHRUN_NPROC_PER_NODE Number of local ranks to launch. Default: 8
+  TP_SIZE                Optional tensor parallel override.
+  PP_SIZE                Optional pipeline parallel override. Default: 1
+  CP_SIZE                Optional context parallel override. Default: 1
+  EP_SIZE                Optional expert parallel override.
+  ETP_SIZE               Optional expert tensor parallel override.
+  SEQUENCE_PARALLEL      One of: auto, true, false. Default: auto
 USAGE
 }
 
@@ -69,6 +77,14 @@ NEMO_CONTAINER_IMAGE="${NEMO_CONTAINER_IMAGE:-/data/enroot/images/nemo-26.02.sqs
 HF_HOME_ON_HOST="${HF_HOME_ON_HOST:-/data/cache/hf_home}"
 USER_HOME_ON_HOST="/data/cache/user_homes_for_containers/$USER/m-bridge_hf_conversion"
 STRICT_EXPORT="${STRICT_EXPORT:-false}"
+TORCHRUN_NPROC_PER_NODE="${TORCHRUN_NPROC_PER_NODE:-8}"
+TP_SIZE="${TP_SIZE:-}"
+PP_SIZE="${PP_SIZE:-1}"
+CP_SIZE="${CP_SIZE:-1}"
+EP_SIZE="${EP_SIZE:-}"
+ETP_SIZE="${ETP_SIZE:-}"
+SEQUENCE_PARALLEL="${SEQUENCE_PARALLEL:-auto}"
+MASTER_PORT="${MASTER_PORT:-29501}"
 
 mkdir -p "$OUTPUT_PATH" "$HF_HOME_ON_HOST" "$USER_HOME_ON_HOST"
 
@@ -87,21 +103,43 @@ CONVERTER_ARGS=(
   "$ITERATION"
   --hf-model-id
   "$HF_MODEL_ID_ARG"
+  --pp
+  "$PP_SIZE"
+  --cp
+  "$CP_SIZE"
+  --sequence-parallel
+  "$SEQUENCE_PARALLEL"
 )
 
 if [[ "$STRICT_EXPORT" == "true" ]]; then
   CONVERTER_ARGS+=(--strict)
 fi
+if [[ -n "$TP_SIZE" ]]; then
+  CONVERTER_ARGS+=(--tp "$TP_SIZE")
+fi
+if [[ -n "$EP_SIZE" ]]; then
+  CONVERTER_ARGS+=(--ep "$EP_SIZE")
+fi
+if [[ -n "$ETP_SIZE" ]]; then
+  CONVERTER_ARGS+=(--etp "$ETP_SIZE")
+fi
 
 export HF_HOME=/hf_home
+export CUDA_DEVICE_MAX_CONNECTIONS="${CUDA_DEVICE_MAX_CONNECTIONS:-1}"
 
-echo "Submitting conversion for iteration $ITERATION"
-echo "Input root:  $INPUT_PATH"
-echo "Output root: $OUTPUT_PATH"
-echo "HF model id: $HF_MODEL_ID_ARG"
+echo "Submitting single-node conversion for iteration $ITERATION"
+echo "Input root:    $INPUT_PATH"
+echo "Output root:   $OUTPUT_PATH"
+echo "HF model id:   $HF_MODEL_ID_ARG"
+echo "Local ranks:   $TORCHRUN_NPROC_PER_NODE"
+echo "Overrides:     TP=${TP_SIZE:-auto} PP=$PP_SIZE CP=$CP_SIZE EP=${EP_SIZE:-auto} ETP=${ETP_SIZE:-auto} SP=$SEQUENCE_PARALLEL"
 
 srun \
   --ntasks=1 \
   --container-image="$NEMO_CONTAINER_IMAGE" \
   --container-mounts="$(IFS=,; echo "${MOUNTS[*]}")" \
-  python "${CONVERTER_ARGS[@]}"
+  bash -lc "cd ${CONTAINER_SCRIPT_DIR} && torchrun --standalone --nnodes=1 --nproc_per_node=${TORCHRUN_NPROC_PER_NODE} --master_port=${MASTER_PORT} ${CONVERTER_ARGS[*]}"
+
+touch "${OUTPUT_PATH}/.finished"
+
+echo "Conversion for iteration $ITERATION completed successfully."
