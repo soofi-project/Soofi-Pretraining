@@ -56,7 +56,7 @@ export SLURM_CPU_BIND="none"
 # ============================================================================
 
 RUN_SCRIPT="recipe_qwen3_1p7b.py"
-RESULTS_DIR_ON_HOST=/data/results/qwen-3-1p7b_on_3t_tokens
+RESULTS_DIR_ON_HOST=/data/results/qwen-3-1p7b_data_ablations
 HF_HOME_ON_HOST=/data/cache/hf_home
 DATA_DIR_ON_HOST=/data/otc-prod-bucket/preprocessing/preprocessed/Nemotron-CC/tokenized/megatron
 DATA_CACHE_ON_HOST=/data/cache/dataset_indices
