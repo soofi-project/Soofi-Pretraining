@@ -96,13 +96,14 @@ NUM_RANKS=$((SLURM_NNODES * SLURM_NTASKS_PER_NODE))
 # export NCCL_DEBUG_SUBSYS=INIT,ENV,GRAPH
 
 # NeMo environment variables
-export HF_DATASETS_OFFLINE=1
-export TRANSFORMERS_OFFLINE=1
-export HF_HUB_OFFLINE=1
+# export HF_DATASETS_OFFLINE=1
+# export TRANSFORMERS_OFFLINE=1
+# export HF_HUB_OFFLINE=1
 # export WANDB_MODE=offline
 export WANDB_MODE=online
 export UB_SKIPMC=0
 export HF_HOME="/hf_home"
+export HF_TOKEN=$HF_TOKEN
 
 # If W&B is used in online mode, check if the API key is set, otherwise exit with an error.
 if [ "$WANDB_MODE" = "online" ] && [ -z "$WANDB_API_KEY" ]; then

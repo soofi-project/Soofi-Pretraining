@@ -23,12 +23,12 @@ def main() -> None:
     config.model.vocab_size = VOCAB_SIZE
     config.tokenizer.vocab_size = VOCAB_SIZE
 
-    config.train.micro_batch_size = 8
+    config.train.micro_batch_size = 4
 
-    # config.train.global_batch_size = 512 # default 512 
+    config.train.global_batch_size = 512  # default 512
     # With config.model.seq_length=8192;
-    config.train.global_batch_size = 1024 # default 512 
-    config.model.seq_length = 4096
+    # config.train.global_batch_size = 1024 # default 512
+    # config.model.seq_length = 4096
     # 8192 * 512 = 4_194_304 tokens/step
     # 8192 * 1024 = 8_388_608 tokens/step
 
@@ -51,8 +51,9 @@ def main() -> None:
     # config.scheduler = scheduler_cfg
     # config.optimizer = opt_cfg
 
-    config.scheduler.lr_warmup_iters = int(1_099_511_627_776 * 0.0078125)
-    config.scheduler.lr_decay_iters = None
+    config.scheduler.lr_warmup_iters = int(config.train.train_iters * 0.0078125)
+    # config.scheduler.lr_decay_iters = None
+    # assert self.lr_warmup_steps < self.lr_decay_steps
 
     config.optimizer.lr = 3e-4
     config.optimizer.min_lr = 3e-5

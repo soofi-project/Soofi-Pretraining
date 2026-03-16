@@ -25,8 +25,8 @@ settings:
     enforce_enough_tokens_in_dataset: false
   step_profile:
     gradient_accumulation_steps: 1
-    local_train_micro_batch_size: 8
-    sequence_length: 4096
+    local_train_micro_batch_size: 4
+    sequence_length: 8192
     dp_degree:
       instance_key: dp_degree
       pass_type: BY_REFERENCE
@@ -821,7 +821,7 @@ model_raw:
             n_head: ${model_raw.config.n_head_q}
             seq_length_dim: -2
             base_freq: 500000
-    attention_implementation: pytorch_flash
+    attention_implementation: dao_flash
     activation_type: swiglu
     attention_norm_config:
       norm_type: pytorch_rms_norm
@@ -912,7 +912,7 @@ evaluation_subscriber:
     global_rank: ${settings.cuda_env.global_rank}
     project: comparison-llama-3-3B
     mode: ONLINE
-    experiment_id: modalities_new_init
+    experiment_id: modalities_doc_masking
     directory: ${settings.paths.experiment_folder_path}/wandb
     config_file_path: ${settings.config_file_path}
 
