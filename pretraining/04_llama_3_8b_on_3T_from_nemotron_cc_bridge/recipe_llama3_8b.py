@@ -41,6 +41,8 @@ def main() -> None:
     #     max_lr=3e-4,
     #     min_lr=3e-5,
     # )
+    config.optimizer.lr = 3e-4
+    config.optimizer.min_lr = 3e-5
 
     # === Logging ===
     config.logger = LoggerConfig(
