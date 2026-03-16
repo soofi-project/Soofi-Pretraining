@@ -63,7 +63,7 @@ DATA_CACHE_ON_HOST=/data/cache/dataset_indices
 ROOT_HOME_ON_HOST=/data/cache/root_homes_for_containers/01
 USER_HOME_ON_HOST=/data/cache/user_homes_for_containers/$USER/m-bridge_trainings
 
-NEMO_CONTAINER_IMAGE="/data/enroot/images/nemo-26.02.sqsh"
+NEMO_CONTAINER_IMAGE="/data/enroot/images/nemo-26.02.nemotron_3_super.sqsh"
 NCCL_CONTAINER_IMAGE="/data/enroot/images/hpc-benchmarks-25.09.sqsh"
 
 # --- Feature Toggles ---
