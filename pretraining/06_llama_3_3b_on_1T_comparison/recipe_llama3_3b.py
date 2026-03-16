@@ -54,7 +54,7 @@ def main() -> None:
     config.scheduler.lr_warmup_iters = int(1_099_511_627_776 * 0.0078125)
     config.scheduler.lr_decay_iters = None
 
-    config.optimizer.max_lr = 3e-4
+    config.optimizer.lr = 3e-4
     config.optimizer.min_lr = 3e-5
 
     # === Logging ===
