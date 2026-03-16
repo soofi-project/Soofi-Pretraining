@@ -7,7 +7,7 @@
 #SBATCH --job-name=modalities-dense-3b-nemotron-cc
 #SBATCH --partition=all
 #SBATCH --qos=critical
-#SBATCH --nodes=32
+#SBATCH --nodes=16
 #SBATCH --ntasks-per-node=8
 ##SBATCH --cpus-per-task=27
 #SBATCH --gpus-per-node=8
@@ -84,8 +84,7 @@ ENABLE_NCCL_TESTS=true        # Set to false to skip NCCL performance tests
 # NOTE CHANGE ABOVE NEEDED FOR YOUR SYSTEM !!!
 # ============================================================================
 
-# EXPERIMENT_DIR="${OUTPUT_ROOT_ON_HOST}/modalities-run-${SLURM_JOB_ID}"
-EXPERIMENT_DIR="${OUTPUT_ROOT_ON_HOST}/modalities-run-on-3T"
+EXPERIMENT_DIR="${OUTPUT_ROOT_ON_HOST}/modalities-run-${SLURM_JOB_ID}"
 
 mkdir -p "${EXPERIMENT_DIR}/logs"
 mkdir -p "${EXPERIMENT_DIR}/errors"
