@@ -73,6 +73,11 @@ def main() -> None:
     # Test for a bit more than 100M tokens which is about 0.003333% of 3T tokens
     config.dataset.split = "99.996,0.004,0"
 
+    # Store training configuration 
+    rank = int(os.environ.get("RANK", "0"))
+    if rank == 0:
+        config.to_yaml(f"{experiment_dir}/config.yaml")
+
     pretrain(config=config, forward_step_func=forward_step)
 
 
