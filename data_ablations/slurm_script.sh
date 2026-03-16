@@ -7,7 +7,7 @@
 #SBATCH --job-name=megatron-bridge-train-qwen-3-1p7b
 #SBATCH --partition=all
 #SBATCH --qos=critical
-#SBATCH --nodes=4
+#SBATCH --nodes=2
 #SBATCH --ntasks-per-node=8
 ##SBATCH --cpus-per-task=27
 #SBATCH --gpus-per-node=8
@@ -55,7 +55,7 @@ export SLURM_CPU_BIND="none"
 # NOTE CHANGE BELOW NEEDED FOR YOUR SYSTEM !!!
 # ============================================================================
 
-RUN_SCRIPT="recipe_qwen_3_1p7b.py"
+RUN_SCRIPT="recipe_qwen3_1p7b.py"
 RESULTS_DIR_ON_HOST=/data/results/qwen-3-1p7b_on_3t_tokens
 HF_HOME_ON_HOST=/data/cache/hf_home
 DATA_DIR_ON_HOST=/data/otc-prod-bucket/preprocessing/preprocessed/Nemotron-CC/tokenized/megatron
@@ -73,7 +73,7 @@ ENABLE_NCCL_TESTS=true        # Set to false to skip NCCL performance tests
 # NOTE CHANGE ABOVE NEEDED FOR YOUR SYSTEM !!!
 # ============================================================================
 
-EXPERIMENT_DIR="${RESULTS_DIR_ON_HOST}/qwen-3-1p7b-3T-train-experiments-${SLURM_JOB_ID}"
+EXPERIMENT_DIR="${RESULTS_DIR_ON_HOST}/qwen-3-1p7b-data-ablations-${SLURM_JOB_ID}"
 # EXPERIMENT_DIR="${RESULTS_DIR_ON_HOST}/qwen-3-1p7b-3T-train-for-real"
 
 echo "Results under ${EXPERIMENT_DIR}"
@@ -96,9 +96,9 @@ NUM_RANKS=$((SLURM_NNODES * SLURM_NTASKS_PER_NODE))
 # export NCCL_DEBUG_SUBSYS=INIT,ENV,GRAPH
 
 # NeMo environment variables
-export HF_DATASETS_OFFLINE=1
+export HF_DATASETS_OFFLINE=0
 export TRANSFORMERS_OFFLINE=1
-export HF_HUB_OFFLINE=1
+export HF_HUB_OFFLINE=0
 # export WANDB_MODE=offline
 export WANDB_MODE=online
 export UB_SKIPMC=0
