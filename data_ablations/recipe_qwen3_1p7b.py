@@ -24,7 +24,7 @@ def main() -> None:
     # 4096 * 512 = 2_097_152 tokens/step
 
     # 1B tokens in training dataset
-    # 1_000_000_000 / 2_097_152 ≈ 476,837
+    # 1_000_000_000 / 2_097_152 ≈ 476.84
     config.train.train_iters = 476 
 
     # === LR Schedule ===
@@ -48,7 +48,7 @@ def main() -> None:
         tensorboard_dir=f"{experiment_dir}/logs/tensorboard",
         wandb_entity="soofi-exchange",
         wandb_project="data-ablations",
-        wandb_exp_name=f"{os.getenv("SLURM_JOB_ID", "0")}_pretrain-on-3T",
+        wandb_exp_name=f"{os.getenv("SLURM_JOB_ID", "0")}_ablation_x",
         wandb_save_dir=f"{experiment_dir}/logs",
     )
 
