@@ -21,6 +21,7 @@ TARGET_SEQ_LEN = 8_192
 
 # Pretrained checkpoint to start from.  Set to a real path to do phase-2;
 # leave None for a from-scratch smoke-test (no useful model, just checks shapes).
+# NOTE Try only to reuse the weights, don't reuse optimizer state. Wait for feedback from Oleg. 
 PRETRAIN_CHECKPOINT_DIR = None  # e.g. "checkpoints/nemotron_3_nano_debug/..."
 
 # Phase-2 training budget.
@@ -45,25 +46,15 @@ def main() -> None:
     # world_size is: TP × PP × CP = 8 × 8 × 4 = 256 GPUs
     # notice how ep does not factor into world size.
     # NOTE discuss with NVIDIA what parallelization strategy is optimal.
-    config.model.tensor_model_parallel_size = 8   # default for LC 8
-    config.model.pipeline_model_parallel_size = 4 # default for LC 4
+    # NOTE only change cp to start with. 
+    # config.model.tensor_model_parallel_size = 8   # default for LC 8
+    # config.model.pipeline_model_parallel_size = 4 # default for LC 4
     config.model.context_parallel_size = 8        # default for LC 8
-    config.model.expert_tensor_parallelism=1,     # not mentioned in paper leave as it is.
-    config.model.expert_model_parallel_size = 8   # default for LC 8
-    config.model.sequence_parallel = True
-    config.model.cp_comm_type = "a2a+p2p"
-    config.train.global_batch_size = 48
-
-    # NOTE for testing
-    # 8-way mapping: 4 * 1 * 2 = 8
-    # config.model.tensor_model_parallel_size = 4
-    # config.model.pipeline_model_parallel_size = 1
-    # config.model.context_parallel_size = 2
-    # config.model.expert_model_parallel_size = 8
-    # config.model.sequence_parallel = False
+    # config.model.expert_tensor_parallelism=1,     # not mentioned in paper leave as it is.
+    # config.model.expert_model_parallel_size = 8   # default for LC 8
+    # config.model.sequence_parallel = True
     # config.model.cp_comm_type = "a2a+p2p"
-    # config.train.global_batch_size = 8
-
+    config.train.global_batch_size = 48
 
     # =========================================================================
     # Long-context sequence length
@@ -81,7 +72,7 @@ def main() -> None:
     # =========================================================================
     # Phase-2 optimizer — paper long-context CPT setting
     # =========================================================================
-    config.scheduler.lr_decay_style = "constant" # TODO verify that this is correct for CPT; can't find the information in the paper
+    config.scheduler.lr_decay_style = "constant"
     config.scheduler.lr_warmup_iters = 0
     config.scheduler.lr_decay_iters = TRAIN_ITERS
     config.optimizer.lr = 1e-5
@@ -116,6 +107,7 @@ def main() -> None:
 
     # === Dataset ===
     # TODO point to long context pretraining data
+    # NOTE mix long and short sequences 
     datadir = "/data/otc-prod-bucket/preprocessing/preprocessed/Nemotron-CC/tokenized/megatron"
     datasets = list(map(lambda x: x[:-4], glob(f"{datadir}/*.bin")))
     config.dataset.blend = [datasets, None]
