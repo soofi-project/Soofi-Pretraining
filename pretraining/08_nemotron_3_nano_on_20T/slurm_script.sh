@@ -4,7 +4,7 @@
 # Run Megatron Bridge Training of Nemotron 3 Nano architecture
 # ============================================================================
 
-#SBATCH --job-name=pretrain-nemotron-3-nano
+#SBATCH --job-name=pretrain-nemotron-3-nano-20T
 #SBATCH --partition=all
 #SBATCH --qos=critical
 #SBATCH --nodes=32
@@ -15,11 +15,14 @@
 #SBATCH --output=logs/%x-%j.out.log
 #SBATCH --error=logs/%x-%j.err.log
 #SBATCH --exclusive
-##SBATCH --array=0-4
+#SBATCH --array=0-99
 
 set -Eeuxo pipefail
 echo "Script parameters: $@"
 sinfo
+
+export ALERT_SCRIPT_DIR=$PWD
+trap 'bash "${ALERT_SCRIPT_DIR}/teams_alert.sh" "${SLURM_JOB_ID:-}" "${OUTPUT_LOG_FILE_PATH:-}" "${ERROR_LOG_FILE_PATH:-}"' ERR
 
 ########### added by ms
   # --- NVIDIA / Mellanox ---
@@ -143,8 +146,8 @@ if [ "$ENABLE_NCCL_TESTS" = true ]; then
     TEST_ARGS="-b 8 -f 2 -g 1 -d float -e 16GB"
 
     NCCL_TEST_LOG_FOLDER="${NCCL_TESTS_CONTAINER_EXPERIMENT_ROOT}/${NUM_RANKS}/${SLURM_JOB_ID}"
-    NCCL_TEST_OUT_LOG_FILE_PATH="${NCCL_TEST_LOG_FOLDER}/${TEST_NAME}_N${SLURM_JOB_NUM_NODES}n${NUM_RANKS}_pyxis.out.log"
-    NCCL_TEST_ERR_LOG_FILE_PATH="${NCCL_TEST_LOG_FOLDER}/${TEST_NAME}_N${SLURM_JOB_NUM_NODES}n${NUM_RANKS}_pyxis.err.log"
+    NCCL_TEST_OUT_LOG_FILE_PATH="${NCCL_TEST_LOG_FOLDER}/${TEST_NAME}_N${SLURM_JOB_NUM_NODES}n${NUM_RANKS}.out.log"
+    NCCL_TEST_ERR_LOG_FILE_PATH="${NCCL_TEST_LOG_FOLDER}/${TEST_NAME}_N${SLURM_JOB_NUM_NODES}n${NUM_RANKS}.err.log"
 
     mkdir -p "${NCCL_TEST_LOG_FOLDER}"
 
@@ -179,6 +182,8 @@ else
 fi
 
 mkdir -p "${HOME_MOUNT_SOURCE}"
+export OUTPUT_LOG_FILE_PATH="${EXPERIMENT_DIR}/logs/slurm-srun-${SLURM_JOB_ID}.out.log"
+export ERROR_LOG_FILE_PATH="${EXPERIMENT_DIR}/logs/slurm-srun-${SLURM_JOB_ID}.err.log"
 
 MASTER_ADDR=$(scontrol show hostnames "$SLURM_JOB_NODELIST" | head -n 1)
 MASTER_PORT=$(( 15000 + SLURM_JOB_ID % 20000 ))
@@ -186,8 +191,8 @@ WORLD_SIZE=$(( SLURM_NNODES * SLURM_NTASKS_PER_NODE ))
 
 
 srun --mpi=pmix \
-    --output="$EXPERIMENT_DIR/logs/slurm-srun-%j.out.log" \
-    --error="$EXPERIMENT_DIR/logs/slurm-srun-%j.err.log" \
+    --output="$OUTPUT_LOG_FILE_PATH" \
+    --error="$ERROR_LOG_FILE_PATH" \
     --container-image=${NEMO_CONTAINER_IMAGE} \
     --container-mounts=${EXPERIMENT_DIR}:/results,${HF_HOME_ON_HOST}:/hf_home,${DATA_DIR_ON_HOST}:${DATA_DIR_ON_HOST},${HOME_MOUNT_SOURCE}:${HOME_MOUNT_TARGET},${DATA_CACHE_ON_HOST}:/cache/dataset_indices \
     bash -lc "\
@@ -198,8 +203,7 @@ srun --mpi=pmix \
       export MASTER_PORT=${MASTER_PORT}
       cd /results && \
       numactl --cpunodebind=\$((SLURM_LOCALID/4)) --membind=\$((SLURM_LOCALID/4)) \
-      python ${RUN_SCRIPT}" 
-    || { echo "Training failed, check logs"; exit 1; }
+      python ${RUN_SCRIPT}" || { echo "Training failed, check logs"; exit 1; }
 
 echo "=========================================="
 echo "Job completed at: $(date)"

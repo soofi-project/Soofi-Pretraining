@@ -86,7 +86,7 @@ def main() -> None:
     checkpoint_dir = f"{experiment_dir}/checkpoints"
     config.checkpoint.save = checkpoint_dir
     config.checkpoint.load = checkpoint_dir
-    config.checkpoint.save_interval = 500
+    config.checkpoint.save_interval = 4000
 
     # === Dataset ===
     datadir = "/data/pretraining/20T_ende/megatron"
@@ -128,7 +128,7 @@ def main() -> None:
     #     enable_logging=True,
     # )
 
-    # Store training configuration 
+    # Store training configuration
     rank = int(os.environ.get("RANK", "0"))
     if rank == 0:
         config.to_yaml(f"{experiment_dir}/config.yaml")
