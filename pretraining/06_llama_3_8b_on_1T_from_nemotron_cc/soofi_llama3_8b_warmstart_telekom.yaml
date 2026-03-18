@@ -813,6 +813,7 @@ fsdp_model:
       param_dtype: BF_16
       reduce_dtype: BF_16
     block_names: [GPT2Block]
+    layers_per_fsdp_unit: 4
 
 compiled_model:
   component_key: model
@@ -931,7 +932,7 @@ evaluation_subscriber:
   variant_key: wandb
   config:
     global_rank: ${settings.cuda_env.global_rank}
-    project: soofi_modalities_8B_on_3T_from_nemotron_cc
+    project: soofi_modalities_8B_on_1T_from_nemotron_cc
     mode: ONLINE
     experiment_id: ${settings.experiment_id}
     directory: ${settings.paths.experiment_folder_path}/wandb

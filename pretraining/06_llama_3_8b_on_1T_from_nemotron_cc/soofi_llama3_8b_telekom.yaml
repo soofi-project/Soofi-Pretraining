@@ -786,6 +786,7 @@ fsdp_model:
       param_dtype: BF_16
       reduce_dtype: BF_16
     block_names: [GPT2Block]
+    layers_per_fsdp_unit: 4
 
 compiled_model:
   component_key: model

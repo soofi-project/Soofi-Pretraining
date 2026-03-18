@@ -15,7 +15,7 @@
 #SBATCH --output=%x-%j.out.log
 #SBATCH --error=%x-%j.err.log
 #SBATCH --exclusive
-##SBATCH --array=0-4
+#SBATCH --array=0-4
 
 set -Eeuxo pipefail
 echo "Script parameters: $@"
@@ -247,7 +247,7 @@ srun --mpi=pmix \
         python /opt/modalities/src/modalities/__main__.py ${MODALITIES_SUBCOMMAND} \
             --config_file_path ${MODALITIES_CONFIG_IN_CONTAINER} \
             --experiments_root_path /results \
-            --error_log_folder /results/errors \
+            --error_log_folder /results/errors/${SLURM_JOB_ID} \
             ${LAST_CHECKPOINT_INFO_IN_CONTAINER:+--last_checkpoint_info_file_path ${LAST_CHECKPOINT_INFO_IN_CONTAINER}} \
     " \
     || { echo "Training failed, check logs"; exit 1; }
