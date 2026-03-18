@@ -222,7 +222,7 @@ if grep -E '^\s*mode:\s*ONLINE\s*$' "${MODALITIES_CONFIG_ON_HOST}" >/dev/null; t
     fi
 fi
 
-CONTAINER_MOUNTS="${DATA_ROOT_ON_HOST}:/data:ro,${EXPERIMENT_DIR}:/results,${HF_HOME_ON_HOST}:/hf_home,${HOME_MOUNT_SOURCE}:${HOME_MOUNT_TARGET}"
+CONTAINER_MOUNTS="${DATA_ROOT_ON_HOST}:/data:ro,${EXPERIMENT_DIR}:/results,${HF_HOME_ON_HOST}:/hf_home,${HOME_MOUNT_SOURCE}:${HOME_MOUNT_TARGET},/data/home/timm.ruland/modalities:/opt/modalities:ro"
 if [[ -n "${LATEST_CHECKPOINT_INFO_ON_HOST}" && -f "${LATEST_CHECKPOINT_INFO_ON_HOST}" ]]; then
   CONTAINER_MOUNTS+=",${LATEST_CHECKPOINT_INFO_ON_HOST}:/workspace/last_checkpoint_info.json:ro"
 fi
@@ -242,7 +242,6 @@ srun --mpi=pmix \
         export WORLD_SIZE=$SLURM_NTASKS
         export MASTER_ADDR=${MASTER_ADDR}
         export MASTER_PORT=${MASTER_PORT}
-        cd /opt/modalities && git switch inter_document_masking_for_attention
         numactl --cpunodebind=\$((SLURM_LOCALID/4)) --membind=\$((SLURM_LOCALID/4)) \
         python /opt/modalities/src/modalities/__main__.py ${MODALITIES_SUBCOMMAND} \
             --config_file_path ${MODALITIES_CONFIG_IN_CONTAINER} \

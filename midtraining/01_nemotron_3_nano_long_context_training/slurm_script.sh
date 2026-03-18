@@ -1,13 +1,13 @@
 #!/bin/bash
 
 # ============================================================================
-# Run Megatron Bridge Training of llama 3 3B architecture
+# Run Megatron Bridge Training of Nemotron 3 Nano architecture
 # ============================================================================
 
-#SBATCH --job-name=megatron-bridge-train-llama3_3b
+#SBATCH --job-name=megatron-bridge-train-nemotron-3-nano
 #SBATCH --partition=all
 #SBATCH --qos=critical
-#SBATCH --nodes=16
+#SBATCH --nodes=32
 #SBATCH --ntasks-per-node=8
 ##SBATCH --cpus-per-task=27
 #SBATCH --gpus-per-node=8
@@ -55,15 +55,15 @@ export SLURM_CPU_BIND="none"
 # NOTE CHANGE BELOW NEEDED FOR YOUR SYSTEM !!!
 # ============================================================================
 
-RUN_SCRIPT="recipe_llama3_3b.py"
-RESULTS_DIR_ON_HOST=/data/results/llama3_3b_on_1t_tokens
+RUN_SCRIPT="recipe_nemotron_3_nano.py"
+RESULTS_DIR_ON_HOST=/data/results/nemotron_3_nano_long_context
 HF_HOME_ON_HOST=/data/cache/hf_home
 DATA_DIR_ON_HOST=/data/otc-prod-bucket/preprocessing/preprocessed/Nemotron-CC/tokenized/megatron
 DATA_CACHE_ON_HOST=/data/cache/dataset_indices
 ROOT_HOME_ON_HOST=/data/cache/root_homes_for_containers/01
 USER_HOME_ON_HOST=/data/cache/user_homes_for_containers/$USER/m-bridge_trainings
 
-NEMO_CONTAINER_IMAGE="/data/enroot/images/nemo-26.02.sqsh"
+NEMO_CONTAINER_IMAGE="/data/enroot/images/nemo-26.02.nemotron_3_super.sqsh"
 NCCL_CONTAINER_IMAGE="/data/enroot/images/hpc-benchmarks-25.09.sqsh"
 
 # --- Feature Toggles ---
@@ -73,8 +73,8 @@ ENABLE_NCCL_TESTS=true        # Set to false to skip NCCL performance tests
 # NOTE CHANGE ABOVE NEEDED FOR YOUR SYSTEM !!!
 # ============================================================================
 
-EXPERIMENT_DIR="${RESULTS_DIR_ON_HOST}/llama3_3b-1T-train-experiments-${SLURM_JOB_ID}"
-# EXPERIMENT_DIR="${RESULTS_DIR_ON_HOST}/nemotron-3-nano-3T-train-for-real"
+EXPERIMENT_DIR="${RESULTS_DIR_ON_HOST}/nemotron_3_nano_long_context_${SLURM_JOB_ID}"
+# EXPERIMENT_DIR="${RESULTS_DIR_ON_HOST}/nemotron_3_nano_3T_train_for_real"
 
 echo "Results under ${EXPERIMENT_DIR}"
 
