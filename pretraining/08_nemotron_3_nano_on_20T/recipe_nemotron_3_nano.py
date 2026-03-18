@@ -35,6 +35,8 @@ def main() -> None:
     apply_flex_dispatcher_backend(config.model, "hybridep")
     validate_flex_dispatcher_backend(config.model)
 
+    config.dist.distributed_timeout_minutes = 40
+
     # TODO set to reasonable value on B200
     config.train.micro_batch_size = 8
 
