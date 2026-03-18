@@ -77,7 +77,7 @@ ENABLE_NCCL_TESTS=true        # Set to false to skip NCCL performance tests
 # ============================================================================
 
 # EXPERIMENT_DIR="${RESULTS_DIR_ON_HOST}/nemotron-3-nano-20T-experiments-${SLURM_JOB_ID}"
-EXPERIMENT_DIR="${RESULTS_DIR_ON_HOST}/the-big-run"
+EXPERIMENT_DIR="${RESULTS_DIR_ON_HOST}/the-big-run-2"
 
 echo "Results under ${EXPERIMENT_DIR}"
 
