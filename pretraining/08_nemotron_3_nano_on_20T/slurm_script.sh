@@ -59,6 +59,7 @@ export SLURM_CPU_BIND="none"
 # ============================================================================
 
 RUN_SCRIPT="recipe_nemotron_3_nano.py"
+RUN_SCRIPT_STORE="recipe_nemotron_3_nano_${SLURM_JOB_ID}${SLURM_ARRAY_TASK_ID:+_${SLURM_ARRAY_TASK_ID}}.py"
 RESULTS_DIR_ON_HOST=/data/results/nemotron-3-nano_on_20T_tokens
 HF_HOME_ON_HOST=/data/cache/hf_home
 DATA_DIR_ON_HOST=/data/pretraining/20T_ende/megatron
@@ -84,8 +85,8 @@ echo "Results under ${EXPERIMENT_DIR}"
 mkdir -p "${EXPERIMENT_DIR}/checkpoints"
 mkdir -p "${EXPERIMENT_DIR}/logs"
 
-install --mode=666 "${RUN_SCRIPT}" "${EXPERIMENT_DIR}/"
-install --mode=666 "$0" "${EXPERIMENT_DIR}/slurm_script.sh"
+install --mode=666 "${RUN_SCRIPT}" "${EXPERIMENT_DIR}/${RUN_SCRIPT_STORE}"
+install --mode=666 "$0" "${EXPERIMENT_DIR}/slurm_script_${SLURM_JOB_ID}${SLURM_ARRAY_TASK_ID:+_${SLURM_ARRAY_TASK_ID}}.sh"
 
 # NCCL test configuration
 NCCL_TESTS_CONTAINER_EXPERIMENT_ROOT="${EXPERIMENT_DIR}/nccl_tests/container"
@@ -203,7 +204,7 @@ srun --mpi=pmix \
       export MASTER_PORT=${MASTER_PORT}
       cd /results && \
       numactl --cpunodebind=\$((SLURM_LOCALID/4)) --membind=\$((SLURM_LOCALID/4)) \
-      python ${RUN_SCRIPT}" || { echo "Training failed, check logs"; exit 1; }
+      python ${RUN_SCRIPT_STORE}" || { echo "Training failed, check logs"; exit 1; }
 
 echo "=========================================="
 echo "Job completed at: $(date)"
