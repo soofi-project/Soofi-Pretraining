@@ -101,7 +101,7 @@ def main() -> None:
     # =========================================================================
     # Load the pretrained model; disable save for quick smoke-tests.
     # TODO enable checkpoint loading and saving once the recipe is working; adjust the load path to match your setup.
-    # config.checkpoint.load = PRETRAIN_CHECKPOINT_DIR
+    # config.checkpoint.pretrained_checkpoint = PRETRAIN_CHECKPOINT_DIR
     config.checkpoint.save = f"{experiment_dir}/checkpoints"
     config.checkpoint.save_interval = 500
 
