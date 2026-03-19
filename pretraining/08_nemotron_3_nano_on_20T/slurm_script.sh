@@ -62,7 +62,7 @@ RUN_SCRIPT="recipe_nemotron_3_nano.py"
 RESULTS_DIR_ON_HOST=/data/results/nemotron-3-nano_on_20T_tokens
 HF_HOME_ON_HOST=/data/cache/hf_home
 DATA_DIR_ON_HOST=/data/pretraining/20T_ende/megatron
-DATA_CACHE_ON_HOST=/data/cache/dataset_indices
+DATA_CACHE_ON_HOST=/data/cache/dataset_indices/nemotron-3-nano_on_20T
 ROOT_HOME_ON_HOST=/data/cache/root_homes_for_containers/01
 USER_HOME_ON_HOST=/data/cache/user_homes_for_containers/$USER/m-bridge_trainings
 
