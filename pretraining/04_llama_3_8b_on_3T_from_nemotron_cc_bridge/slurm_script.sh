@@ -1,22 +1,24 @@
 #!/bin/bash
 
 # ============================================================================
-# Run Megatron Bridge Training of Nemotron 3 Nano architecture
+# Run Megatron Bridge Training of llama 3 8B architecture
 # ============================================================================
 
-#SBATCH --job-name=megatron-bridge-train-nemotron-3-nano
+#SBATCH --job-name=megatron-bridge-train-llama3_8b
 #SBATCH --partition=all
-#SBATCH --qos=pretrain
+#SBATCH --qos=critical
 #SBATCH --nodes=32
 #SBATCH --ntasks-per-node=8
-#SBATCH --cpus-per-task=28
+##SBATCH --cpus-per-task=27
 #SBATCH --gpus-per-node=8
 #SBATCH --mem=0
-#SBATCH --output=%x-%j.out.log
-#SBATCH --error=%x-%j.err.log
+#SBATCH --output=logs/%x-%j.out.log
+#SBATCH --error=logs/%x-%j.err.log
 #SBATCH --exclusive
+##SBATCH --array=0-4
 
 set -Eeuxo pipefail
+echo "Script parameters: $@"
 sinfo
 
 ########### added by ms
@@ -53,12 +55,13 @@ export SLURM_CPU_BIND="none"
 # NOTE CHANGE BELOW NEEDED FOR YOUR SYSTEM !!!
 # ============================================================================
 
-RUN_SCRIPT="recipe_nemotron_3_nano.py"
-RESULTS_DIR_ON_HOST=/data/results/nemotron-3-nano_on_3t_tokens
+RUN_SCRIPT="recipe_llama3_8b.py"
+RESULTS_DIR_ON_HOST=/data/results/llama3_8b_on_3t_tokens
 HF_HOME_ON_HOST=/data/cache/hf_home
 DATA_DIR_ON_HOST=/data/otc-prod-bucket/preprocessing/preprocessed/Nemotron-CC/tokenized/megatron
 DATA_CACHE_ON_HOST=/data/cache/dataset_indices
 ROOT_HOME_ON_HOST=/data/cache/root_homes_for_containers/01
+USER_HOME_ON_HOST=/data/cache/user_homes_for_containers/$USER/m-bridge_trainings
 
 NEMO_CONTAINER_IMAGE="/data/enroot/images/nemo-26.02.sqsh"
 NCCL_CONTAINER_IMAGE="/data/enroot/images/hpc-benchmarks-25.09.sqsh"
@@ -70,8 +73,10 @@ ENABLE_NCCL_TESTS=true        # Set to false to skip NCCL performance tests
 # NOTE CHANGE ABOVE NEEDED FOR YOUR SYSTEM !!!
 # ============================================================================
 
-EXPERIMENT_DIR="${RESULTS_DIR_ON_HOST}/nemotron-3-nano-3T-train-experiments-${SLURM_JOB_ID}"
+EXPERIMENT_DIR="${RESULTS_DIR_ON_HOST}/llama3_8b-3T-train-experiments-${SLURM_JOB_ID}"
 # EXPERIMENT_DIR="${RESULTS_DIR_ON_HOST}/nemotron-3-nano-3T-train-for-real"
+
+echo "Results under ${EXPERIMENT_DIR}"
 
 mkdir -p "${EXPERIMENT_DIR}/checkpoints"
 mkdir -p "${EXPERIMENT_DIR}/logs"
@@ -96,9 +101,15 @@ export TRANSFORMERS_OFFLINE=1
 export HF_HUB_OFFLINE=1
 # export WANDB_MODE=offline
 export WANDB_MODE=online
-# export WANDB_API_KEY="$(cat /home/timm.ruland/dev/SoofiTraining/pretraining/wand_api_key)"
 export UB_SKIPMC=0
 export HF_HOME="/hf_home"
+
+# If W&B is used in online mode, check if the API key is set, otherwise exit with an error.
+if [ "$WANDB_MODE" = "online" ] && [ -z "$WANDB_API_KEY" ]; then
+    echo "Error: WANDB_MODE is set to online but WANDB_API_KEY is not set."
+    echo "Please set the WANDB_API_KEY environment variable to use W&B in online mode."
+    exit 1
+fi
 
 # Proxy setup
 export HTTP_PROXY='http://10.130.0.8:3128/'
@@ -129,8 +140,7 @@ if [ "$ENABLE_NCCL_TESTS" = true ]; then
 
     # TEST_NAME="all_reduce_perf"
     TEST_NAME="all_reduce_perf_mpi"
-    TEST_CMD="/workspace/microbenchmarks/nccl_tests/${TEST_NAME}"
-    TEST_ARGS="-b 8 -e 8G -f 2 -g 1 -d float"
+    TEST_ARGS="-b 8 -f 2 -g 1 -d float -e 16GB"
 
     NCCL_TEST_LOG_FOLDER="${NCCL_TESTS_CONTAINER_EXPERIMENT_ROOT}/${NUM_RANKS}/${SLURM_JOB_ID}"
     NCCL_TEST_OUT_LOG_FILE_PATH="${NCCL_TEST_LOG_FOLDER}/${TEST_NAME}_N${SLURM_JOB_NUM_NODES}n${NUM_RANKS}_pyxis.out.log"
@@ -138,14 +148,15 @@ if [ "$ENABLE_NCCL_TESTS" = true ]; then
 
     mkdir -p "${NCCL_TEST_LOG_FOLDER}"
 
-    srun --time=$NCCL_TESTS_CONTAINER_TIME_LIMIT \
+    NCCL_DEBUG=INFO NCCL_DEBUG_SUBSYS=INIT,ENV,GRAPH srun --time=$NCCL_TESTS_CONTAINER_TIME_LIMIT \
         --output="${NCCL_TEST_OUT_LOG_FILE_PATH}" \
         --error="${NCCL_TEST_ERR_LOG_FILE_PATH}" \
         --mpi=pmix \
         --container-image=${NCCL_CONTAINER_IMAGE} \
-        ${TEST_CMD} ${TEST_ARGS}
-        # --cpu-bind=cores \
-        # --container-mounts=${RESULTS_DIR_ON_HOST}:/results \
+        bash -c "\
+          numactl --cpunodebind=\$((SLURM_LOCALID/4)) --membind=\$((SLURM_LOCALID/4)) \
+          ${TEST_NAME} ${TEST_ARGS} \
+        "
 
     echo "✅ COMPLETED NCCL Container TEST ${TEST_NAME}"
 fi
@@ -158,28 +169,37 @@ echo "=========================================="
 echo "Starting Megatron Bridge Training"
 echo "=========================================="
 
+# If USER is root mount the ROOT_HOME_ON_HOST as /root, else mount the USER_HOME_ON_HOST as /home/$USER
+if [ "$USER" = "root" ]; then
+    HOME_MOUNT_SOURCE="${ROOT_HOME_ON_HOST}"
+    HOME_MOUNT_TARGET="/root"
+else
+    HOME_MOUNT_SOURCE="${USER_HOME_ON_HOST}"
+    HOME_MOUNT_TARGET="/home/${USER}"
+fi
+
+mkdir -p "${HOME_MOUNT_SOURCE}"
+
 MASTER_ADDR=$(scontrol show hostnames "$SLURM_JOB_NODELIST" | head -n 1)
 MASTER_PORT=$(( 15000 + SLURM_JOB_ID % 20000 ))
 WORLD_SIZE=$(( SLURM_NNODES * SLURM_NTASKS_PER_NODE ))
 
 
 srun --mpi=pmix \
-    --ntasks=$SLURM_JOB_NUM_NODES \
-    --ntasks-per-node=1 \
     --output="$EXPERIMENT_DIR/logs/slurm-srun-%j.out.log" \
     --error="$EXPERIMENT_DIR/logs/slurm-srun-%j.err.log" \
     --container-image=${NEMO_CONTAINER_IMAGE} \
-    --container-mounts=${EXPERIMENT_DIR}:/results,${HF_HOME_ON_HOST}:/hf_home,${DATA_DIR_ON_HOST}:${DATA_DIR_ON_HOST},${ROOT_HOME_ON_HOST}:/root,${DATA_CACHE_ON_HOST}:/cache/dataset_indices \
-    bash -lc "cd /results && \
-      torchrun \
-        --nproc_per_node=${SLURM_NTASKS_PER_NODE} \
-        --nnodes=${SLURM_JOB_NUM_NODES} \
-        --rdzv_id=${SLURM_JOB_ID} \
-        --rdzv_backend=c10d \
-        --rdzv_endpoint=${MASTER_ADDR}:${MASTER_PORT} \
-        ${RUN_SCRIPT}" \
+    --container-mounts=${EXPERIMENT_DIR}:/results,${HF_HOME_ON_HOST}:/hf_home,${DATA_DIR_ON_HOST}:${DATA_DIR_ON_HOST},${HOME_MOUNT_SOURCE}:${HOME_MOUNT_TARGET},${DATA_CACHE_ON_HOST}:/cache/dataset_indices \
+    bash -lc "\
+      export RANK=\$SLURM_PROCID
+      export LOCAL_RANK=\$SLURM_LOCALID
+      export WORLD_SIZE=$SLURM_NTASKS
+      export MASTER_ADDR=${MASTER_ADDR}
+      export MASTER_PORT=${MASTER_PORT}
+      cd /results && \
+      numactl --cpunodebind=\$((SLURM_LOCALID/4)) --membind=\$((SLURM_LOCALID/4)) \
+      python ${RUN_SCRIPT}" 
     || { echo "Training failed, check logs"; exit 1; }
-    # --cpu-bind=none \
 
 echo "=========================================="
 echo "Job completed at: $(date)"

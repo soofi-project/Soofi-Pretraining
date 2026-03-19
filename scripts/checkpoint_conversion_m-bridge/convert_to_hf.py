@@ -96,28 +96,32 @@ def main():
     print(f"Exported to: {hf_export_path}")
 
     if args.hf_upload_repo:
-        try:
-            from huggingface_hub import HfApi, create_repo, upload_folder
-        except ImportError as exc:
-            raise SystemExit(
-                "huggingface_hub is required for uploads. Install with: pip install huggingface_hub"
-            ) from exc
+        _upload_to_huggingface(args, hf_export_path)
 
-        tag = args.hf_upload_tag or f"iter_{args.iteration}"
-        api = HfApi()
-        create_repo(
-            repo_id=args.hf_upload_repo,
-            private=args.hf_upload_private,
-            exist_ok=True,
-        )
-        upload_folder(
-            folder_path=str(hf_export_path),
-            repo_id=args.hf_upload_repo,
-            repo_type="model",
-            revision=tag,
-            commit_message=f"Upload checkpoint for iteration {args.iteration}",
-        )
-        print(f"Uploaded to: {args.hf_upload_repo} (revision: {tag})")
+
+def _upload_to_huggingface(args: argparse.Namespace, hf_export_path: Path):
+    try:
+        from huggingface_hub import HfApi, create_repo, upload_folder
+    except ImportError as exc:
+        raise SystemExit(
+            "huggingface_hub is required for uploads. Install with: pip install huggingface_hub"
+        ) from exc
+
+    tag = args.hf_upload_tag or f"iter_{args.iteration}"
+    api = HfApi()
+    create_repo(
+        repo_id=args.hf_upload_repo,
+        private=args.hf_upload_private,
+        exist_ok=True,
+    )
+    upload_folder(
+        folder_path=str(hf_export_path),
+        repo_id=args.hf_upload_repo,
+        repo_type="model",
+        revision=tag,
+        commit_message=f"Upload checkpoint for iteration {args.iteration}",
+    )
+    print(f"Uploaded to: {args.hf_upload_repo} (revision: {tag})")
 
 
 if __name__ == "__main__":

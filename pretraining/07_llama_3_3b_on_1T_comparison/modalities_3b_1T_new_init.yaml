@@ -30,7 +30,7 @@ settings:
       instance_key: dp_degree
       pass_type: BY_REFERENCE
   training_target:
-    num_target_tokens: 3_000_000_000_000
+    num_target_tokens: 1_099_511_627_776
     num_target_steps:
       component_key: number_conversion
       variant_key: num_steps_from_num_tokens
@@ -762,13 +762,11 @@ initialized_model:
       pass_type: BY_REFERENCE
     model_initializer:
       component_key: model_initialization
-      variant_key: composed
+      variant_key: gpt2_llama3_like
       config:
-        model_type: gpt2
-        weight_init_type: plain
-        mean: 0.0
-        std: 0.02
-        # num_layers: ${model_raw.config.n_layer}
+        num_layers: ${model_raw.config.n_layer}
+        n_embd: ${model_raw.config.n_embd}
+        depth_init: True
 
 fsdp_model:
   component_key: model
@@ -820,7 +818,7 @@ model_raw:
             n_head: ${model_raw.config.n_head_q}
             seq_length_dim: -2
             base_freq: 500000
-    attention_implementation: pytorch_flash
+    attention_implementation: dao_flash
     activation_type: swiglu
     attention_norm_config:
       norm_type: pytorch_rms_norm
@@ -849,7 +847,7 @@ lr_scheduler:
     div_factor: 100
     final_div_factor: 10
     total_steps: ${settings.training_target.num_target_steps}
-    pct_start: 0.006
+    pct_start: 0.0078125
     anneal_strategy: cos
     last_epoch: ${settings.training_progress.last_step}
 
@@ -908,9 +906,9 @@ evaluation_subscriber:
   variant_key: wandb
   config:
     global_rank: ${settings.cuda_env.global_rank}
-    project: soofi_modalities
+    project: comparison-llama-3-3B
     mode: ONLINE
-    experiment_id: ${settings.experiment_id}
+    experiment_id: modalities_new_init
     directory: ${settings.paths.experiment_folder_path}/wandb
     config_file_path: ${settings.config_file_path}
 

@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 """
-Nemotron-3 Nano 100B Pretraining Recipe
+Nemotron-3 Nano 20T Pretraining Recipe
 """
-from glob import glob
 import os
-from dotenv import find_dotenv, load_dotenv
+from glob import glob
 
 from megatron.bridge.recipes.nemotronh import nemotron_3_nano_pretrain_config
 from megatron.bridge.training.config import (
@@ -14,11 +13,12 @@ from megatron.bridge.training.config import (
     NVRxStragglerDetectionConfig,
     StragglerDetectionConfig,
 )
+from megatron.bridge.training.flex_dispatcher_backend import (
+    apply_flex_dispatcher_backend,
+    validate_flex_dispatcher_backend,
+)
 from megatron.bridge.training.gpt_step import forward_step
 from megatron.bridge.training.pretrain import pretrain
-
-
-load_dotenv(find_dotenv())
 
 
 def main() -> None:
@@ -32,16 +32,21 @@ def main() -> None:
         # expert_tensor_parallelism=1, # default
         # expert_model_parallelism=8, # default 8
     )
+    apply_flex_dispatcher_backend(config.model, "hybridep")
+    validate_flex_dispatcher_backend(config.model)
+
+    config.dist.distributed_timeout_minutes = 40
+
     # TODO set to reasonable value on B200
     config.train.micro_batch_size = 8
 
     config.train.global_batch_size = 3072
     # With config.model.seq_length=8192;
-    # 8192 * 3072 = 25,165,824 tokens/step
+    # 8192 * 3072 = 25_165_824 tokens/step
 
-    # 3T tokens in training dataset
-    # 3,000,000,000,000 / 25,178,112 ≈ 119,152
-    config.train.train_iters = 119_152
+    # 20T tokens in training dataset
+    # 20_000_000_000_000 / 25_165_824 ≈ 794_728
+    config.train.train_iters = 794_728
     config.train.eval_interval = 1000
     config.train.eval_iters = 4
 
@@ -49,29 +54,35 @@ def main() -> None:
     # Paper (arXiv:2512.20848): Trained on 25T tokens.
     # warmup 8B tokens → stable 80% at 1e-3 → decay 20% to 1e-5
     config.scheduler.lr_decay_style = "WSD" # default in bridge is "cosine" 
+    # Nvidia research used below wsd decay style during training. Not mentioned in paper. 
+    config.scheduler.lr_wsd_decay_style = "minus_sqrt"
     # 8B / 25T = 8e9 / 25e12 = 0.00032 of training tokens
-    # warmup tokens for 3T: 0.00032 * 3T = 0.00032 * 3e12 = 9.6e8
-    # warmup iters: 9.6e8 / 25,178,112 ≈ 38.13 → 38
-    config.scheduler.lr_warmup_iters = 38
+    # warmup tokens for 20T: 0.00032 * 20T = 0.00032 * 20e12 = 6.4e9
+    # warmup iters: 6.4e9 / 25_165_824 ≈ 254.3 → 254
+    config.scheduler.lr_warmup_iters = 254
     # WSD decay length: last 20% of training
-    # 0.2 * 119,152 = 23,830.4 → 23,830
-    config.scheduler.lr_wsd_decay_iters = 23_830
+    # 0.2 * 794_728 = 158,945.6 → 158,946
+    config.scheduler.lr_wsd_decay_iters = 158_946
 
     # See paper (arXiv:2512.20848) Sec 2.4. Hyperparameters
-    # config.optimizer.lr = 1e-3  # default in bridge is 1.6e-3
-    # config.optimizer.min_lr = 1e-5  # default in bridge is 1.6e-5
+    config.optimizer.lr = 1e-3  # default in bridge is 1.6e-3
+    config.optimizer.min_lr = 1e-5  # default in bridge is 1.6e-5
 
     # === Logging ===
     config.logger = LoggerConfig(
-        log_interval=50,
+        log_interval=10,
         log_progress=True,
         log_throughput=True,
-        log_params_norm=True,
-        tensorboard_dir=f"{experiment_dir}/logs/tensorboard",
         log_throughput_to_tensorboard=True,
-        wandb_entity="modalities",
-        wandb_project="pretrain-nemotron-3",
-        wandb_exp_name="nemotron-3-nano-pretrain-on-3T",
+        log_params_norm=True,
+        log_world_size_to_tensorboard=True,
+        log_runtime_to_tensorboard=True,
+        log_validation_ppl_to_tensorboard=True,
+        timing_log_level=0,
+        tensorboard_dir=f"{experiment_dir}/logs/tensorboard",
+        wandb_entity="soofi-exchange",
+        wandb_project="pretrain-nemotron-3-nano-on-20T",
+        wandb_exp_name=f"{os.getenv("SLURM_JOB_ID", "0")}",
         wandb_save_dir=f"{experiment_dir}/logs",
     )
 
@@ -79,17 +90,19 @@ def main() -> None:
     checkpoint_dir = f"{experiment_dir}/checkpoints"
     config.checkpoint.save = checkpoint_dir
     config.checkpoint.load = checkpoint_dir
-    config.checkpoint.save_interval = 1000
+    config.checkpoint.save_interval = 4000
 
     # === Dataset ===
-    datadir = "/data/otc-prod-bucket/preprocessing/preprocessed/Nemotron-CC/tokenized/megatron"
+    datadir = "/data/pretraining/20T_ende/megatron"
     datasets = list(map(lambda x: x[:-4], glob(f"{datadir}/*.bin")))
     config.dataset.blend = [datasets, None]
-    # Test for a bit more than 100M tokens which is about 0.003333% of 3T tokens
-    config.dataset.split = "99.996,0.004,0"
+    # Test for a bit more than 100M tokens which is about 0.0005% of 20T tokens
+    config.dataset.split = "99.9995,0.0005,0"
 
-    # dataset_cache_path = "/cache/dataset_indice/nemotron-3-nano_on_3T"
-    # config.dataset.path_to_cache = dataset_cache_path
+    # TODO test additional optimization flags
+    # config.model.moe_router_force_load_balancing = True
+    # config.model.cuda_graph_impl = "transformer_engine"
+    # config.model.cuda_graph_scope = ["mamba", "attn"]
 
     # === Resilience Configuration ===
     # config.inprocess_restart = InProcessRestartConfig(
@@ -114,12 +127,15 @@ def main() -> None:
 
     # config.nvrx_straggler = NVRxStragglerDetectionConfig(
     #     enabled=True,
-    #     report_time_interval=300.0,
     #     calc_relative_gpu_perf=True,
-    #     gpu_relative_perf_threshold=0.7,
     #     stop_if_detected=False,
     #     enable_logging=True,
     # )
+
+    # Store training configuration
+    rank = int(os.environ.get("RANK", "0"))
+    if rank == 0:
+        config.to_yaml(f"{experiment_dir}/config.yaml")
 
     pretrain(config=config, forward_step_func=forward_step)
 

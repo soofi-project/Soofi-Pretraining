@@ -70,6 +70,6 @@ echo "Running on nodes: $SLURM_NODELIST"
 
 srun --mpi=pmix \
      --container-image=/data/enroot/images/hpc-benchmarks-25.09.sqsh \
-     all_reduce_perf_mpi -b 8 -f 2 -g 1 -e 8GB
+     all_reduce_perf_mpi -b 8 -f 2 -g 1 -e 16GB
 
 echo "Job finished at $(date)"
