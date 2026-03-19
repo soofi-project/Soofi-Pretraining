@@ -54,6 +54,8 @@ def main() -> None:
     # Paper (arXiv:2512.20848): Trained on 25T tokens.
     # warmup 8B tokens → stable 80% at 1e-3 → decay 20% to 1e-5
     config.scheduler.lr_decay_style = "WSD" # default in bridge is "cosine" 
+    # Nvidia research used below wsd decay style during training. Not mentioned in paper. 
+    config.scheduler.lr_wsd_decay_style = "minus_sqrt"
     # 8B / 25T = 8e9 / 25e12 = 0.00032 of training tokens
     # warmup tokens for 20T: 0.00032 * 20T = 0.00032 * 20e12 = 6.4e9
     # warmup iters: 6.4e9 / 25_165_824 ≈ 254.3 → 254
