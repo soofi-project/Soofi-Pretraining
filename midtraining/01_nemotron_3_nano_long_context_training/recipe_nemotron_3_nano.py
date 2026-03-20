@@ -56,6 +56,13 @@ def main() -> None:
     # config.model.cp_comm_type = "a2a+p2p"
     config.train.global_batch_size = 48
 
+    # Long sequences can exhaust host RAM or /dev/shm in dataloader workers before
+    # the model forward starts. Keep loader state minimal until the run is stable.
+    config.dataset.num_workers = 0
+    config.dataset.pin_memory = False
+    config.dataset.persistent_workers = False
+    config.dataset.mmap_bin_files = True
+    
     # =========================================================================
     # Long-context sequence length
     # =========================================================================
@@ -101,7 +108,7 @@ def main() -> None:
     # =========================================================================
     # Load the pretrained model; disable save for quick smoke-tests.
     # TODO enable checkpoint loading and saving once the recipe is working; adjust the load path to match your setup.
-    # config.checkpoint.load = PRETRAIN_CHECKPOINT_DIR
+    # config.checkpoint.pretrained_checkpoint = PRETRAIN_CHECKPOINT_DIR
     config.checkpoint.save = f"{experiment_dir}/checkpoints"
     config.checkpoint.save_interval = 500
 

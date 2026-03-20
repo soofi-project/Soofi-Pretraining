@@ -54,7 +54,7 @@ def main() -> None:
     # Paper (arXiv:2512.20848): Trained on 25T tokens.
     # warmup 8B tokens → stable 80% at 1e-3 → decay 20% to 1e-5
     config.scheduler.lr_decay_style = "WSD" # default in bridge is "cosine" 
-    # Nvidia research used below wsd decay style during training. Not mentioned in paper. 
+    # Nvidia research used below wsd decay style during training. Not mentioned in paper.
     config.scheduler.lr_wsd_decay_style = "minus_sqrt"
     # 8B / 25T = 8e9 / 25e12 = 0.00032 of training tokens
     # warmup tokens for 20T: 0.00032 * 20T = 0.00032 * 20e12 = 6.4e9
@@ -98,6 +98,9 @@ def main() -> None:
     config.dataset.blend = [datasets, None]
     # Test for a bit more than 100M tokens which is about 0.0005% of 20T tokens
     config.dataset.split = "99.9995,0.0005,0"
+
+    dataset_cache_path = "/cache/dataset_indices"
+    config.dataset.path_to_cache = dataset_cache_path
 
     # TODO test additional optimization flags
     # config.model.moe_router_force_load_balancing = True
