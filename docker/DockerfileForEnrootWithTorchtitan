@@ -32,6 +32,9 @@
 
 FROM ghcr.io/pytorch/pytorch-nightly:2.11.0.dev20260203-cuda13.0-cudnn9-devel
 
+ENV HTTP_PROXY="http://10.130.0.8:3128/"
+ENV HTTPS_PROXY="http://10.130.0.8:3128/"
+
 ENV VIRTUAL_ENV=/opt/venv
 ENV PATH="$VIRTUAL_ENV/bin:$PATH"
 
@@ -39,6 +42,7 @@ RUN apt-get update && \
     apt-get install -y --no-install-recommends \
         ca-certificates \
         git \
+        numactl \
         python3-venv && \
     rm -rf /var/lib/apt/lists/*
 
@@ -47,7 +51,8 @@ RUN python -m venv "$VIRTUAL_ENV" && \
 
 RUN cd /opt && git clone --depth=1 --branch soofi_benchmarking --config http.proxy=http://10.130.0.8:3128 https://github.com/le1nux/torchtitan.git && \
     cd torchtitan && \
-    pip install --no-cache-dir .
+    pip install --no-cache-dir . && \
+    pip install --no-cache-dir wandb
 
 # ---- Create some directories as potential mount points for data and outputs ----
 
