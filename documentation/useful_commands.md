@@ -32,8 +32,8 @@ Currently, enroot images (aka .sqsh files) are stored in `/data/enroot/images/`.
 sudo HTTP_PROXY='http://10.130.0.8:3128/' \
     HTTPS_PROXY='http://10.130.0.8:3128/' \
     enroot import \
-    -o /data/enroot/images/nemo-26.02.sqsh \
-    docker://nvcr.io#nvidia/nemo:26.02.00
+    -o /data/enroot/images/nemo-26.02.nemotron_3_super.sqsh \
+    docker://nvcr.io#nvidia/nemo:26.02.nemotron_3_super
 ```
 
 You can use them in SLURM via the [Pyxis](https://github.com/NVIDIA/pyxis) plugin by adding the flags `--container-image=` and `--container-mounts=` in your srun commands or your #SBATCH specs:
