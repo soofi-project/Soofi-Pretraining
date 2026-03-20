@@ -15,7 +15,7 @@
 
 set -Eeuxo pipefail
 
-trap "bash teams_alert.sh" ERR
+trap 'ITERATION="${ITERATION:-}" bash teams_alert.sh' ERR
 
 usage() {
   cat <<'USAGE'
@@ -140,6 +140,7 @@ srun \
   --container-mounts="$(IFS=,; echo "${MOUNTS[*]}")" \
   bash -lc "cd ${CONTAINER_SCRIPT_DIR} && torchrun --standalone --nnodes=1 --nproc_per_node=${TORCHRUN_NPROC_PER_NODE} --master_port=${MASTER_PORT} ${CONVERTER_ARGS[*]}"
 
-touch "${OUTPUT_PATH}/.finished"
+printf -v ITERATION_PADDED "%07d" "$ITERATION"
+touch "${OUTPUT_PATH}/.finished_${ITERATION_PADDED}"
 
 echo "Conversion for iteration $ITERATION completed successfully."
