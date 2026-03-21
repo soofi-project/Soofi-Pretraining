@@ -28,6 +28,16 @@ bash "$SOOFI_REPO/scripts/checkpoint_backup_m-bridge/schedule_checkpoint_backups
   otc-s3:soofi/checkpoints/bridge/nano_on_20T
 ```
 
+With explicit Slurm binaries, for cron or other minimal environments:
+
+```bash
+SBATCH_BIN=/cm/local/apps/slurm/current/bin/sbatch \
+SQUEUE_BIN=/cm/local/apps/slurm/current/bin/squeue \
+bash "$SOOFI_REPO/scripts/checkpoint_backup_m-bridge/schedule_checkpoint_backups.sh" \
+  /data/results/nemotron-3-nano_on_20T_tokens/the-big-run-2/checkpoints \
+  otc-s3:soofi/checkpoints/bridge/nano_on_20T
+```
+
 ## Cron example
 
 ```bash
@@ -35,13 +45,14 @@ crontab -e
 ```
 
 ```cron
-0 */2 * * * /usr/bin/bash -c 'source "$HOME/.bashrc" && "$SOOFI_REPO/scripts/checkpoint_backup_m-bridge/schedule_checkpoint_backups.sh" /data/results/nemotron-3-nano_on_20T_tokens/the-big-run-2/checkpoints otc-s3:soofi/checkpoints/bridge/nano_on_20T' >> /data/results/backup_logs/schedule_m-bridge_checkpoint_backups.log 2>&1
+0 */2 * * * /usr/bin/bash -c 'source "$HOME/.bashrc" && SBATCH_BIN=/cm/local/apps/slurm/current/bin/sbatch SQUEUE_BIN=/cm/local/apps/slurm/current/bin/squeue "$SOOFI_REPO/scripts/checkpoint_backup_m-bridge/schedule_checkpoint_backups.sh" /data/results/nemotron-3-nano_on_20T_tokens/the-big-run-2/checkpoints otc-s3:soofi/checkpoints/bridge/nano_on_20T' >> /data/results/backup_logs/schedule_m-bridge_checkpoint_backups.log 2>&1
 ```
 Note: For the source bashrc above to work, the rellevant variables should be exported before the "case $- in" block of the bashrc file.
 
 ## Notes
 
 - The scripts expect `rclone` with a configured S3 remote such as `otc-s3`.
+- In non-interactive environments like cron, set `SBATCH_BIN` and `SQUEUE_BIN` explicitly if Slurm is not on the default `PATH`.
 - `progress.txt` and the `latest_*` metadata files except `latest_checkpointed_iteration.txt` are uploaded on every scheduler run so the remote reflects the current training state without advancing the backup watermark early.
 - `latest_train_state.pt` is uploaded as `latest_train_state_<iter>.pt`, where `<iter>` is the current local `latest_checkpointed_iteration.txt` value.
 - The per-iteration upload writes a `.backup_complete` marker only after `rclone copy` succeeds, which lets later runs retry incomplete uploads safely.

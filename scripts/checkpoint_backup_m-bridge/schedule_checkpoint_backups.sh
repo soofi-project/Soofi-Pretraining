@@ -16,6 +16,7 @@ Arguments:
 Environment variables:
   SBATCH_SCRIPT     Path to the sbatch wrapper.
                     Default: `<this_dir>/backup_iteration_to_s3.sh`
+  SBATCH_BIN        Path to the `sbatch` binary. Default: `sbatch`
   LATEST_FILE       Override path to `latest_checkpointed_iteration.txt`
   RCLONE_BIN        Path to the `rclone` binary. Default: `rclone`
   SQUEUE_BIN        Path to the `squeue` binary. Default: `squeue`
@@ -44,6 +45,7 @@ CHECKPOINT_ROOT="$1"
 S3_DESTINATION="$2"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SBATCH_SCRIPT="${SBATCH_SCRIPT:-${SCRIPT_DIR}/backup_iteration_to_s3.sh}"
+SBATCH_BIN="${SBATCH_BIN:-sbatch}"
 LATEST_FILE="${LATEST_FILE:-${CHECKPOINT_ROOT%/}/latest_checkpointed_iteration.txt}"
 RCLONE_BIN="${RCLONE_BIN:-rclone}"
 SQUEUE_BIN="${SQUEUE_BIN:-squeue}"
@@ -67,6 +69,11 @@ fi
 
 if ! command -v "$RCLONE_BIN" >/dev/null 2>&1; then
   echo "Error: rclone binary not found: $RCLONE_BIN" >&2
+  exit 1
+fi
+
+if [[ "$DRY_RUN" != "true" ]] && ! command -v "$SBATCH_BIN" >/dev/null 2>&1; then
+  echo "Error: sbatch binary not found: $SBATCH_BIN" >&2
   exit 1
 fi
 
@@ -227,7 +234,7 @@ for checkpoint_dir_name in "${checkpoint_dirs[@]}"; do
 
   echo "Queueing backup for $checkpoint_dir_name"
   submit_cmd=(
-    sbatch
+    "$SBATCH_BIN"
     --job-name "$job_name"
     "$SBATCH_SCRIPT"
     "$CHECKPOINT_ROOT"
