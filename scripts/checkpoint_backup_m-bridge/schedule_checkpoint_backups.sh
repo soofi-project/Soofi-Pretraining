@@ -97,6 +97,7 @@ RCLONE_ARGS=(
   --multi-thread-cutoff "${RCLONE_MULTI_THREAD_CUTOFF:-256M}"
   --stats "${RCLONE_STATS:-10s}"
   --log-level "${RCLONE_LOG_LEVEL:-INFO}"
+  --s3-no-check-bucket
 )
 
 sync_file() {
@@ -147,8 +148,10 @@ checkpoint_is_already_backed_up() {
 
 backup_job_is_active() {
   local job_name="$1"
+  local output
   [[ -n "$job_name" ]] || return 1
-  "$SQUEUE_BIN" -h -n "$job_name" >/dev/null 2>&1
+  output="$("$SQUEUE_BIN" -h -n "$job_name" -o '%A' 2>/dev/null || true)"
+  [[ -n "$output" ]]
 }
 
 remote_latest_iteration_raw="$(read_remote_iteration_file "${S3_DESTINATION%/}/latest_checkpointed_iteration.txt")"
@@ -166,7 +169,8 @@ for latest_file in "${CHECKPOINT_ROOT%/}"/latest_*; do
     fi
 
     if [[ "$latest_basename" == "latest_train_state.pt" ]]; then
-      sync_file "$latest_file" "${S3_DESTINATION%/}/latest_train_state_${latest_iteration}.pt"
+      printf -v ITERATION_PADDED "%07d" "$latest_iteration"
+      sync_file "$latest_file" "${S3_DESTINATION%/}/latest_train_state_${ITERATION_PADDED}.pt"
       continue
     fi
 
@@ -195,7 +199,7 @@ for checkpoint_dir_name in "${checkpoint_dirs[@]}"; do
   fi
 
   iteration=$((10#$iteration_text))
-  job_name="backup-checkpoint-to-s3-${checkpoint_dir_name}"
+  job_name="backup-m-bridge-checkpoint-to-s3-${checkpoint_dir_name}"
 
   if (( iteration > latest_iteration )); then
     continue

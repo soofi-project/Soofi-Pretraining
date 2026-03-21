@@ -6,6 +6,9 @@ TITLE="Soofi Training Alert"
 MESSAGE=$(
     cat <<EOF
 Checkpoint backup failed!
+
+Job name: ${SLURM_JOB_NAME:-}
+Job ID: ${SLURM_JOB_ID:-}
 EOF
 )
 COLOR="attention"

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-#SBATCH --job-name=backup-checkpoint-to-s3
+#SBATCH --job-name=backup-m-bridge-checkpoint-to-s3
 #SBATCH --partition=dev
 #SBATCH --qos=small
 #SBATCH --nodes=1
@@ -13,7 +13,17 @@
 
 set -Eeuxo pipefail
 
-trap 'ITERATION="${ITERATION:-}" bash teams_alert.sh' ERR
+on_error() {
+  bash teams_alert.sh
+}
+
+on_cancel() {
+  bash teams_alert.sh
+  exit 143
+}
+
+trap on_error ERR
+trap on_cancel TERM INT HUP
 
 usage() {
   cat <<'USAGE'
@@ -116,7 +126,7 @@ echo "Uploading checkpoint iter_${ITERATION_PADDED}"
 echo "Source:      $CHECKPOINT_DIR"
 echo "Destination: $DESTINATION_DIR"
 
-"$RCLONE_BIN" copy "$CHECKPOINT_DIR" "$DESTINATION_DIR" "${RCLONE_ARGS[@]}"
-"$RCLONE_BIN" copyto "$MARKER_FILE" "${DESTINATION_DIR}/${MARKER_NAME}" "${RCLONE_ARGS[@]}"
+"$RCLONE_BIN" copy "$CHECKPOINT_DIR" "$DESTINATION_DIR" --ignore-existing "${RCLONE_ARGS[@]}"
+"$RCLONE_BIN" copyto "$MARKER_FILE" "${DESTINATION_DIR}/${MARKER_NAME}" --s3-no-check-bucket "${RCLONE_ARGS[@]}"
 
 echo "Checkpoint iter_${ITERATION_PADDED} uploaded successfully."

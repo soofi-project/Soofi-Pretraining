@@ -23,7 +23,7 @@ sbatch backup_iteration_to_s3.sh \
 ## Schedule regular backups
 
 ```bash
-/usr/bin/bash /home/timm.ruland/dev/SoofiTraining/scripts/checkpoint_backup/schedule_checkpoint_backups.sh \
+bash "$SOOFI_REPO/scripts/checkpoint_backup_m-bridge/schedule_checkpoint_backups.sh" \
   /data/results/nemotron-3-nano_on_20T_tokens/the-big-run-2/checkpoints \
   otc-s3:soofi/checkpoints/bridge/nano_on_20T
 ```
@@ -35,10 +35,10 @@ crontab -e
 ```
 
 ```cron
-0 */2 * * * /usr/bin/bash /home/timm.ruland/dev/SoofiTraining/scripts/checkpoint_backup/schedule_checkpoint_backups.sh \
+0 */2 * * * /usr/bin/bash "$SOOFI_REPO/scripts/checkpoint_backup_m-bridge/schedule_checkpoint_backups.sh" \
   /data/results/nemotron-3-nano_on_20T_tokens/the-big-run-2/checkpoints \
   otc-s3:soofi/checkpoints/bridge/nano_on_20T \
-  >> /data/results/backup_logs/schedule_checkpoint_backups.log 2>&1
+  >> /data/results/backup_logs/schedule_m-bridge_checkpoint_backups.log 2>&1
 ```
 
 ## Notes
@@ -50,3 +50,10 @@ crontab -e
 - The scheduler, not the per-iteration SLURM job, refreshes the remote `latest_checkpointed_iteration.txt`; it only advances that file across a gap-free run of completed markers, which avoids out-of-order job completion races.
 - While a SLURM backup job is still active, the scheduler skips resubmission by checking `squeue` for the per-iteration job name.
 - Use `DRY_RUN=true` with the scheduler to inspect what would be submitted.
+- Create marker files for manually uploaded checkpoints:
+```bash
+for iter in 0004000 0008000 0012000 0016000 0020000 0024000 0028000 0032000 0036000; do
+  printf 'manual_backup_marker_for=iter_%s\ncreated_at=%s\n' "$iter" "$(date --iso-8601=seconds)" \
+    | rclone rcat "otc-s3:soofi/checkpoints/bridge/nano_on_20T/iter_${iter}/.backup_complete"
+done
+```
