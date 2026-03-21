@@ -35,11 +35,9 @@ crontab -e
 ```
 
 ```cron
-0 */2 * * * /usr/bin/bash "$SOOFI_REPO/scripts/checkpoint_backup_m-bridge/schedule_checkpoint_backups.sh" \
-  /data/results/nemotron-3-nano_on_20T_tokens/the-big-run-2/checkpoints \
-  otc-s3:soofi/checkpoints/bridge/nano_on_20T \
-  >> /data/results/backup_logs/schedule_m-bridge_checkpoint_backups.log 2>&1
+0 */2 * * * /usr/bin/bash -c 'source "$HOME/.bashrc" && "$SOOFI_REPO/scripts/checkpoint_backup_m-bridge/schedule_checkpoint_backups.sh" /data/results/nemotron-3-nano_on_20T_tokens/the-big-run-2/checkpoints otc-s3:soofi/checkpoints/bridge/nano_on_20T' >> /data/results/backup_logs/schedule_m-bridge_checkpoint_backups.log 2>&1
 ```
+Note: For the source bashrc above to work, the rellevant variables should be exported before the "case $- in" block of the bashrc file.
 
 ## Notes
 
