@@ -21,6 +21,9 @@ set -Eeuxo pipefail
 echo "Script parameters: $@"
 sinfo
 
+export ALERT_SCRIPT_DIR=$PWD
+trap 'bash "${ALERT_SCRIPT_DIR}/teams_alert.sh" "${SLURM_JOB_ID:-}" "${OUTPUT_LOG_FILE_PATH:-}" "${ERROR_LOG_FILE_PATH:-}"' ERR
+
 ########### added by ms
   # --- NVIDIA / Mellanox ---
 export MELLANOX_VISIBLE_DEVICES="all"
@@ -228,13 +231,16 @@ if [[ -n "${LATEST_CHECKPOINT_INFO_ON_HOST}" && -f "${LATEST_CHECKPOINT_INFO_ON_
   CONTAINER_MOUNTS+=",${LATEST_CHECKPOINT_INFO_ON_HOST}:/workspace/last_checkpoint_info.json:ro"
 fi
 
+export OUTPUT_LOG_FILE_PATH="${EXPERIMENT_DIR}/logs/slurm-srun-${SLURM_JOB_ID}.out.log"
+export ERROR_LOG_FILE_PATH="${EXPERIMENT_DIR}/logs/slurm-srun-${SLURM_JOB_ID}.err.log"
+
 MASTER_ADDR=$(scontrol show hostnames "$SLURM_JOB_NODELIST" | head -n 1)
 MASTER_PORT=$(( 15000 + SLURM_JOB_ID % 20000 ))
 
 
 srun --mpi=pmix \
-    --output="${EXPERIMENT_DIR}/logs/slurm-srun-%j.out.log" \
-    --error="${EXPERIMENT_DIR}/logs/slurm-srun-%j.err.log" \
+    --output="${OUTPUT_LOG_FILE_PATH}" \
+    --error="${ERROR_LOG_FILE_PATH}" \
     --container-image=${MODALITIES_CONTAINER_IMAGE} \
     --container-mounts="${CONTAINER_MOUNTS}" \
     bash -lc "\
@@ -249,8 +255,7 @@ srun --mpi=pmix \
             --experiments_root_path /results \
             --error_log_folder /results/errors/${SLURM_JOB_ID} \
             ${LAST_CHECKPOINT_INFO_IN_CONTAINER:+--last_checkpoint_info_file_path ${LAST_CHECKPOINT_INFO_IN_CONTAINER}} \
-    " \
-    || { echo "Training failed, check logs"; exit 1; }
+    "
 
 echo "=========================================="
 echo "Job completed at: $(date)"
