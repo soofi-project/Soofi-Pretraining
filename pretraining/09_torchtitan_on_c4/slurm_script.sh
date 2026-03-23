@@ -63,7 +63,7 @@ DATA_CACHE_ON_HOST=/data/cache/dataset_indices
 ROOT_HOME_ON_HOST=/data/cache/root_homes_for_containers/01
 USER_HOME_ON_HOST=/data/cache/user_homes_for_containers/$USER/torchtitan_trainings
 
-CONTAINER_IMAGE="/data/enroot/images/torchtitan.sqsh"
+CONTAINER_IMAGE="/data/enroot/images/torchtitan_modalities.sqsh"
 NCCL_CONTAINER_IMAGE="/data/enroot/images/hpc-benchmarks-25.09.sqsh"
 
 # --- Feature Toggles ---
@@ -194,12 +194,12 @@ srun --mpi=pmix \
     bash -lc "\
       export RANK=\$SLURM_PROCID
       export LOCAL_RANK=\$SLURM_LOCALID
-      export WORLD_SIZE=$SLURM_NTASKS
+      export WORLD_SIZE=\$SLURM_GPUS_ON_NODE
       export MASTER_ADDR=${MASTER_ADDR}
       export MASTER_PORT=${MASTER_PORT}
       cd /opt/torchtitan/ && \
       numactl --cpunodebind=\$((SLURM_LOCALID/4)) --membind=\$((SLURM_LOCALID/4)) \
-      python -m torch.distributed.run --nnodes $SLURM_NNODES --node_rank $SLURM_NODEID --rdzv-endpoint=${MASTER_ADDR}:${MASTER_PORT} --nproc_per_node=$SLURM_NTASKS_PER_NODE -m torchtitan.train --job.config_file ${CONFIG_FILE_ON_HOST}" || { echo "Training failed, check logs"; exit 1; }
+      python -m torch.distributed.run --nnodes $SLURM_NNODES --node_rank $SLURM_NODEID --rdzv-endpoint=${MASTER_ADDR}:${MASTER_PORT} --nproc_per_node=$SLURM_GPUS_ON_NODE -m torchtitan.train --job.config_file ${CONFIG_FILE_ON_HOST}" || { echo "Training failed, check logs"; exit 1; }
 
 echo "=========================================="
 echo "Job completed at: $(date)"
