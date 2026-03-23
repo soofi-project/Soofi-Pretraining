@@ -5,7 +5,10 @@ set -euo pipefail
 TITLE="Soofi Training Alert"
 MESSAGE=$(
     cat <<EOF
-Checkpoint conversion job failed!
+Megatron checkpoint conversion job failed!
+
+Job name: ${SLURM_JOB_NAME:-}
+Job ID: ${SLURM_JOB_ID:-}
 EOF
 )
 COLOR="attention"
@@ -30,6 +33,10 @@ fi
 if [[ -z "${MESSAGE}" ]]; then
 	echo "MESSAGE is empty. Set MESSAGE at the top of the script." >&2
 	exit 1
+fi
+
+if [[ -n "${ITERATION:-}" ]]; then
+    MESSAGE+=$'\n\nIteration: '"${ITERATION}"
 fi
 
 if [[ ${#WEBHOOK_URLS[@]} -eq 0 ]]; then
