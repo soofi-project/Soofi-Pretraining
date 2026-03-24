@@ -15,7 +15,7 @@ SOOFI_TRAINING_DIR="${SOOFI_TRAINING_DIR:?SOOFI_TRAINING_DIR is not set}"
 
 MIN_MEM_GB=1       # minimum memory to request per job
 OVERHEAD_GB=20     # fixed overhead
-SHUFFLE_FILES_PER_JOB="${SHUFFLE_FILES_PER_JOB:-5}"  # files handled by one shuffling job
+SHUFFLING_FILES_PER_TASK="${SHUFFLING_FILES_PER_TASK:-${SHUFFLE_SOURCE_FILES_PER_JOB:-${SHUFFLE_FILES_PER_JOB:-5}}}"  # source files handled by one shuffling task
 
 # If set to 1, this script will wait until all submitted jobs have finished (any status).
 WAIT_FOR_CHILDREN="${WAIT_FOR_CHILDREN:-1}"
@@ -33,18 +33,18 @@ if [[ ! -f "$FILE_LIST" ]]; then
   exit 1
 fi
 
-if ! [[ "$SHUFFLE_FILES_PER_JOB" =~ ^[1-9][0-9]*$ ]]; then
-  echo "ERROR: SHUFFLE_FILES_PER_JOB must be a positive integer (got: $SHUFFLE_FILES_PER_JOB)" >&2
+if ! [[ "$SHUFFLING_FILES_PER_TASK" =~ ^[1-9][0-9]*$ ]]; then
+  echo "ERROR: SHUFFLING_FILES_PER_TASK must be a positive integer (got: $SHUFFLING_FILES_PER_TASK)" >&2
   exit 1
 fi
 
-GIB=1000000000 # 1 gigabyte = 1000^3 bytes
+GB=1000000000 # 1 gigabyte = 1000^3 bytes
 
 jobids=()
 
 # Collect valid file-list line indices and each file's rounded GiB size.
 line_indices=()
-size_gib_by_index=()
+size_gb_by_index=()
 
 line_no=0
 while IFS= read -r filepath || [[ -n "$filepath" ]]; do
@@ -64,10 +64,10 @@ while IFS= read -r filepath || [[ -n "$filepath" ]]; do
   fi
 
   size_bytes=$(stat -c '%s' "$input_path")
-  size_gib=$(( (size_bytes + GIB - 1) / GIB ))  # ceil(size_bytes / GiB)
+  size_gb=$(( (size_bytes + GB - 1) / GB ))  # ceil(size_bytes / GiB)
 
   line_indices+=("$line_no")
-  size_gib_by_index+=("$size_gib")
+  size_gb_by_index+=("$size_gb")
 done < "$FILE_LIST"
 
 total_valid="${#line_indices[@]}"
@@ -76,7 +76,7 @@ if [[ "$total_valid" -eq 0 ]]; then
   exit 0
 fi
 
-echo "Preparing shuffling submissions: total_valid_files=$total_valid shuffle_files_per_job=$SHUFFLE_FILES_PER_JOB"
+echo "Preparing shuffling submissions: total_valid_files=$total_valid shuffling_files_per_task=$SHUFFLING_FILES_PER_TASK"
 
 nodelist_args=()
 if [[ -n "$NODELIST" ]]; then
@@ -84,18 +84,18 @@ if [[ -n "$NODELIST" ]]; then
 fi
 
 batch_idx=0
-for ((start=0; start<total_valid; start+=SHUFFLE_FILES_PER_JOB)); do
-  end=$(( start + SHUFFLE_FILES_PER_JOB ))
+for ((start=0; start<total_valid; start+=SHUFFLING_FILES_PER_TASK)); do
+  end=$(( start + SHUFFLING_FILES_PER_TASK ))
   if (( end > total_valid )); then
     end=$total_valid
   fi
 
-  max_size_gib=0
+  max_size_gb=0
   indices_csv=""
   for ((i=start; i<end; i++)); do
-    current_size="${size_gib_by_index[$i]}"
-    if (( current_size > max_size_gib )); then
-      max_size_gib=$current_size
+    current_size="${size_gb_by_index[$i]}"
+    if (( current_size > max_size_gb )); then
+      max_size_gb=$current_size
     fi
 
     if [[ -z "$indices_csv" ]]; then
@@ -105,11 +105,11 @@ for ((start=0; start<total_valid; start+=SHUFFLE_FILES_PER_JOB)); do
     fi
   done
 
-  mem_gb=$(( max_size_gib + OVERHEAD_GB ))
+  mem_gb=$(( max_size_gb + OVERHEAD_GB ))
   (( mem_gb < MIN_MEM_GB )) && mem_gb=$MIN_MEM_GB
 
   batch_idx=$((batch_idx + 1))
-  echo "Submitting batch=$batch_idx lines=${indices_csv} max_file=${max_size_gib}GiB mem=${mem_gb}G"
+  echo "Submitting batch=$batch_idx lines=${indices_csv} max_file=${max_size_gb}GiB mem=${mem_gb}G"
 
   jid="$(sbatch --parsable \
     --mem="${mem_gb}G" \
@@ -128,7 +128,7 @@ if [[ "${#jobids[@]}" -eq 0 ]]; then
 fi
 
 # Persist job ids for debugging/audit
-jid_file="${SLURM_SUBMIT_DIR:-$PWD}/2a_submitted_jobids.txt"
+jid_file="${SLURM_SUBMIT_DIR:-$PWD}/2_submitted_jobids.txt"
 printf "%s\n" "${jobids[@]}" > "$jid_file"
 echo "Wrote jobids to: $jid_file"
 

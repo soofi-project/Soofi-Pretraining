@@ -5,11 +5,12 @@ The process involves the following steps:
 
 1. Get a list of all files present in the raw data dumps (or a subset of it)
 2. Shuffle each jsonl-file individually
-3. Determine the number of chunks and take sequential chunk of size (|file| // num_chunks) documents from each shuffled file
+3. Determine the number of chunks and distribute lines from each shuffled file across chunks (round-robin by default)
 4. Merge the chunk files of the different workers
 5. Create a file list for the chunk files, this is used in step 6
 6. Shuffle the chunk files
-7. Tokenize the chunk files and store them as separate pbin files
+7. Sanitize files, i.e. replace control characters by white spaces
+8. Tokenize the chunk files and store them as separate pbin files
 
 Shuffling the individual file is done completely in memory and is therefore very fast.
 
@@ -36,7 +37,7 @@ The final folder structure will look like this:
 ```
 
 ## 1. Generate the global file list
-In the first step, we create a absolute file path list of all JSONL files in the raw data folder and its subfolders. The resulting file list looks like
+In the first step, we create a relative file path list of all JSONL files in the raw data folder and its subfolders. The resulting file list looks like
 
 ```
 /path/to/soofi_data/stack_v1.2/stack_dedup_v1.2_01419_xx.jsonl
@@ -78,7 +79,9 @@ sh shuffle_jsonl_files.sh file_list.txt /path/to/soofi_data /path/to/shuffled_so
 
 ## 3. Create chunks
 
-We read a sequential chunk of size (|file| // num_chunks) documents from each shuffled file and shuffle each chunk before writing it to disk.
+By default, `create_chunks.py` uses `round_robin` splitting: line `i` of each input file is appended to chunk `(i % num_chunks)`. This keeps chunk sizes balanced without a second read pass per file.
+
+If you want contiguous, per-file chunk ranges instead, use `--split-strategy exact`.
 
 ```bash
 NUM_CHUNKS=4
@@ -92,6 +95,7 @@ python3 create_chunks.py \
     --num_chunks $NUM_CHUNKS \
     --workers $WORKERS \
     --concat-workers $CONCAT_WORKERS \
+    --split-strategy round_robin \
     --tmp-dir /path/to/tmp/dir
 ```
 
@@ -135,7 +139,33 @@ cd src/preprocessing
 sh shuffle_jsonl_files.sh /path/to/chunked_soofi_data/chunk_files.txt /path/to/chunked_soofi_data /path/to/shuffled_chunked_soofi_data  
 ```
 
-## 7. Tokenize the chunk data files and store them as separate pbin files
+## 7. Sanitize chunk files
+
+Before tokenization, sanitize shuffled chunk files to remove invalid control
+characters in JSON strings. This avoids failures like
+`json.decoder.JSONDecodeError: Invalid control character` during Megatron
+preprocessing.
+
+The sanitization step rewrites each input JSONL and replaces ASCII control
+bytes (`0x00-0x1F`, except newline) with spaces.
+
+Example for one chunk:
+
+```bash
+CHUNK=1
+/opt/venv/bin/python3 /opt/SoofiTraining/src/preprocessing/sanitize_jsonl.py \
+    --input /path/to/shuffled_chunked_soofi_data/chunk_${CHUNK}.jsonl \
+    --output /path/to/sanitized_chunked_soofi_data/chunk_${CHUNK}.sanitized.jsonl \
+    --stats-json /path/to/sanitized_chunked_soofi_data/sanitize_logs/chunk_${CHUNK}.stats.json \
+    --bad-lines-log /path/to/sanitized_chunked_soofi_data/sanitize_logs/chunk_${CHUNK}.bad_lines.txt \
+    --validate-json \
+    --skip-invalid-json
+```
+
+In the provided Slurm pipeline this corresponds to the sanitize step (see
+`scripts/slurm/preprocessing/*/7_sanitize_chunks_soofi.sbatch`).
+
+## 8. Tokenize the chunk data files and store them as separate pbin files
 
 Use `/opt/megatron-lm/tools/preprocess_data.py` to tokenize each chunk file separately:
 

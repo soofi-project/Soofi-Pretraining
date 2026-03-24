@@ -43,6 +43,16 @@ for rel in dir1/file1.jsonl dir2/sub/file2.jsonl dir2/sub/file3.jsonl; do
     exit 1
   fi
 
+  input_raw=$(cat "$INPUT_DIR/$rel")
+  output_raw=$(cat "$out_file")
+  line_count=$(wc -l < "$INPUT_DIR/$rel")
+
+  # Single-line files cannot change order.
+  if [[ "$line_count" -gt 1 && "$input_raw" == "$output_raw" ]]; then
+    echo "FAIL: output order did not change for $rel"
+    exit 1
+  fi
+
   expected=$(sort "$INPUT_DIR/$rel")
   actual=$(sort "$out_file")
 

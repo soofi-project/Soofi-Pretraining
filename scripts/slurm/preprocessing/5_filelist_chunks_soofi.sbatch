@@ -6,6 +6,8 @@
 #SBATCH --error=/home/richard.rutmann/logs/soofi_preprocessing/5_filelist_%j.err
 #SBATCH --time=01:00:00
 
+set -euo pipefail
+
 # Paths (provided by 0_submit_pipeline.sh):
 CONTAINER_IMAGE="${CONTAINER_IMAGE:?CONTAINER_IMAGE is not set}"
 SOOFI_TRAINING_DIR="${SOOFI_TRAINING_DIR:?SOOFI_TRAINING_DIR is not set}"
@@ -16,7 +18,7 @@ if [[ "$CONTAINER_RUNTIME" != "apptainer" && "$CONTAINER_RUNTIME" != "singularit
   exit 1
 fi
 OUTPUT_BASE="${PIPELINE_OUTPUT_DIR:?PIPELINE_OUTPUT_DIR is not set}"
-DATA_DIR="${OUTPUT_BASE}/chunked_merged"
+DATA_DIR="${OUTPUT_BASE}/4_chunked_merged"
 
 export OMP_NUM_THREADS=$SLURM_CPUS_PER_TASK
 
@@ -25,13 +27,12 @@ echo "START TIME: $(date)"
 # Launch the job via srun; Apptainer provides GPUs with --nv.
 # Additional bind mounts (-B) can be added for datasets, scratch, etc.
 srun "$CONTAINER_RUNTIME" exec \
-  -B $SOOFI_TRAINING_DIR:/opt/SoofiTraining \
+  --pwd /opt/SoofiTraining \
+  -B "$SOOFI_TRAINING_DIR:/opt/SoofiTraining" \
   -B "$DATA_DIR:$DATA_DIR" \
   "$CONTAINER_IMAGE" \
-  bash -lc "
-    cd /opt/SoofiTraining/src/preprocessing
-    sh file_list_creation/list_all_jsonl_files.sh ${DATA_DIR} ${DATA_DIR}/chunk_file_list.txt
-  "
+  sh /opt/SoofiTraining/src/preprocessing/file_list_creation/list_all_jsonl_files.sh \
+    "$DATA_DIR" "${DATA_DIR}/chunk_file_list.txt"
 
 echo "END TIME: $(date)"
 echo "=== FINISHED ==="

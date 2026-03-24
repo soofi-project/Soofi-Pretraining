@@ -1,10 +1,10 @@
 #!/bin/bash
 #SBATCH --nodes=1
 #SBATCH --tasks-per-node=1
-#SBATCH --cpus-per-task=1
+#SBATCH --cpus-per-task=4
 #SBATCH --time=24:00:00
-#SBATCH --output=/home/richard.rutmann/logs/soofi_preprocessing/2a_shuffling_min_mem_%j.out
-#SBATCH --error=/home/richard.rutmann/logs/soofi_preprocessing/2a_shuffling_min_mem_%j.err
+#SBATCH --output=/home/richard.rutmann/logs/soofi_preprocessing/2_shuffling_min_mem_%j.out
+#SBATCH --error=/home/richard.rutmann/logs/soofi_preprocessing/2_shuffling_min_mem_%j.err
 # NOTE:
 # - Do NOT hardcode --mem here; pass it via `sbatch --mem=...` per job.
 # - Do NOT hardcode --array here if you want per-file mem; submit one job per file.
@@ -22,7 +22,7 @@ if [[ "$CONTAINER_RUNTIME" != "apptainer" && "$CONTAINER_RUNTIME" != "singularit
 fi
 FILE_LIST="${PIPELINE_OUTPUT_DIR:?PIPELINE_OUTPUT_DIR is not set}/file_list.txt"
 ROOT_DIR="${PIPELINE_INPUT_DIR:?PIPELINE_INPUT_DIR is not set}"
-OUTPUT_DIR="${PIPELINE_OUTPUT_DIR}/shuffled"
+OUTPUT_DIR="${PIPELINE_OUTPUT_DIR}/2_shuffled"
 mkdir -p "$OUTPUT_DIR"
 
 export OMP_NUM_THREADS=${SLURM_CPUS_PER_TASK:-1}
@@ -66,23 +66,17 @@ echo "Processing LINE_INDICES=${TASK_LINE_INDICES[*]}"
 unset SLURM_MEM_PER_CPU || true
 unset SLURM_MEM_PER_GPU || true
 
-srun "$CONTAINER_RUNTIME" exec \
-  -B "${SOOFI_TRAINING_DIR}:/opt/SoofiTraining" \
-  -B "${ROOT_DIR}:${ROOT_DIR}" \
-  -B "${OUTPUT_DIR}:${OUTPUT_DIR}" \
-  -B "${FILE_LIST}:${FILE_LIST}" \
-  "${CONTAINER_IMAGE}" \
-  bash -lc '
-    set -euo pipefail
-    FILE_LIST="$1"
-    ROOT_DIR="$2"
-    OUTPUT_DIR="$3"
-    shift 3
-    cd /opt/SoofiTraining/src/preprocessing
-    for idx in "$@"; do
-      sh shuffle_jsonl_files.sh "$FILE_LIST" "$ROOT_DIR" "$OUTPUT_DIR" "$idx"
-    done
-  ' _ "$FILE_LIST" "$ROOT_DIR" "$OUTPUT_DIR" "${TASK_LINE_INDICES[@]}"
+for idx in "${TASK_LINE_INDICES[@]}"; do
+  srun "$CONTAINER_RUNTIME" exec \
+    --pwd /opt/SoofiTraining \
+    -B "${SOOFI_TRAINING_DIR}:/opt/SoofiTraining" \
+    -B "${ROOT_DIR}:${ROOT_DIR}" \
+    -B "${OUTPUT_DIR}:${OUTPUT_DIR}" \
+    -B "${FILE_LIST}:${FILE_LIST}" \
+    "${CONTAINER_IMAGE}" \
+    sh /opt/SoofiTraining/src/preprocessing/shuffle_jsonl_files.sh \
+      "$FILE_LIST" "$ROOT_DIR" "$OUTPUT_DIR" "$idx"
+done
 
 echo "END TIME: $(date)"
 echo "=== FINISHED ==="
