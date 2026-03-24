@@ -53,6 +53,11 @@ def main() -> None:
     config.train.eval_interval = 1000
     config.train.eval_iters = 4
 
+    # NOTE for debugging, run evaluation only 
+    # config.train.skip_train = True
+    # config.train.eval_iters = 4   # or whatever small fixed number you want
+    # config.train.eval_interval = 1
+
     # === LR Schedule ===
     # Paper (arXiv:2512.20848): Trained on 25T tokens.
     # warmup 8B tokens → stable 80% at 1e-3 → decay 20% to 1e-5
