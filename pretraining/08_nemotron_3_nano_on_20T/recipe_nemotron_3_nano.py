@@ -37,9 +37,12 @@ def main() -> None:
 
     config.dist.distributed_timeout_minutes = 40
 
-    # TODO set to reasonable value on B200
-    config.train.micro_batch_size = 8
+    # config.train.micro_batch_size = 8
 
+    config.model.tensor_model_parallel_size = 1
+    config.train.micro_batch_size = 2
+    config.model.sequence_parallel = False
+    
     config.train.global_batch_size = 3072
     # With config.model.seq_length=8192;
     # 8192 * 3072 = 25_165_824 tokens/step
