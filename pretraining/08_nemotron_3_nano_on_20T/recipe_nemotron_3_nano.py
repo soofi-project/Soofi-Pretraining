@@ -91,7 +91,15 @@ def main() -> None:
     checkpoint_dir = f"{experiment_dir}/checkpoints"
     config.checkpoint.save = checkpoint_dir
     config.checkpoint.load = checkpoint_dir
-    config.checkpoint.save_interval = 4000
+    config.checkpoint.save_interval = 1000
+    # config.checkpoint.load_optim=False
+    # NOTE reshardable checkpointing is buggy! Do not use!
+    config.checkpoint.dist_ckpt_optim_fully_reshardable = False
+    # config.checkpoint.load_rng = False
+
+    # === Garbage collection === 
+    config.train.manual_gc = True
+    config.train.manual_gc_interval = 100
 
     # === Dataset ===
     datadir = "/data/pretraining/20T_ende/megatron"
