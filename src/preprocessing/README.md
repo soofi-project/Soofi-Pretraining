@@ -9,7 +9,8 @@ The process involves the following steps:
 4. Merge the chunk files of the different workers
 5. Create a file list for the chunk files, this is used in step 6
 6. Shuffle the chunk files
-7. Tokenize the chunk files and store them as separate pbin files
+7. Sanitize files, i.e. replace control characters by white spaces
+8. Tokenize the chunk files and store them as separate pbin files
 
 Shuffling the individual file is done completely in memory and is therefore very fast.
 
