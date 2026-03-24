@@ -2,10 +2,10 @@
 
 # ============================================================================
 # Leonardo SLURM Job Script
-# Purpose: Run NCCL tests followed by Llama 8B pretraining
+# Purpose: Run NCCL tests followed by Megatron Bridge Training
 # ============================================================================
 
-#SBATCH --job-name=llama8b-megatron-bridge-pretrain
+#SBATCH --job-name=megatron-bridge-train
 #SBATCH --account=euhpc_e05_119
 #SBATCH --partition=boost_usr_prod
 #SBATCH --qos=normal #boost_qos_dbg
@@ -19,23 +19,21 @@
 #SBATCH --exclusive
 
 set -eux
-
-# ============================================================================
-# ENVIRONMENT SETUP
-# ============================================================================
-
 module purge
 
 # ============================================================================
-# NOTE CHANGE AS NEEDED FOR YOUR SYSTEM !!!
+# NOTE CHANGE BELOW NEEDED FOR YOUR SYSTEM !!!
 # ============================================================================
-# Dynamically determine project root relative to this script (assumed to be in PROJECT_ROOT/pretraining/)
+
 PROJECT_ROOT="/leonardo_work/EUHPC_E05_119/dfitzek0/SoofiTraining"
 DATA_ROOT="/leonardo_work/EUHPC_E05_119/dfitzek0/data"
+RUN_SCRIPT="qwen3_32b_with_gpt_oss_tokenizer_recipe.py"
 
-RUN_SCRIPT="pretrain.py"
+# ============================================================================
+# NOTE CHANGE ABOVE NEEDED FOR YOUR SYSTEM !!!
+# ============================================================================
 
-EXPERIMENT_DIR="${PROJECT_ROOT}/experiments/llama8b-${SLURM_JOB_ID}"
+EXPERIMENT_DIR="${PROJECT_ROOT}/experiments/megatron-bridge-train-${SLURM_JOB_ID}"
 NEMO_EXPERIMENT_ROOT="${EXPERIMENT_DIR}"
 
 # Create experiment directory
@@ -45,8 +43,8 @@ mkdir -p "${NEMO_EXPERIMENT_ROOT}"
 cp "${RUN_SCRIPT}" "${EXPERIMENT_DIR}/"
 
 # Container paths
-NEMO_IMAGE="/leonardo_work/EUHPC_D21_101/deployment/singularity/images/nemo_container_25_11_nemotron_3_nano.sif"
-NCCL_TESTS_CONTAINER_IMAGE="/leonardo_scratch/fast/EUHPC_D21_101/max_lue/repositories/working/modalities-benchmarking/containers/output_c277769f0c76b35989691b0e887f380004a04d31d6d55181ed767ff208e0a22e/image_c277769f0c76b35989691b0e887f380004a04d31d6d55181ed767ff208e0a22e.sif"
+NEMO_IMAGE="/leonardo_work/EUHPC_D21_101/deployment/singularity/images/nemo_25_11_nccl_2_29_2.sif"
+NCCL_TESTS_CONTAINER_IMAGE="/leonardo_work/EUHPC_D21_101/deployment/singularity/images/nemo_25_11_nccl_2_29_2.sif"
 
 # Container bind mounts
 CONTAINER_BIND_SRC=${PROJECT_ROOT}
@@ -56,9 +54,6 @@ CONTAINER_BIND_DST=${PROJECT_ROOT}
 NCCL_TESTS_CONTAINER_EXPERIMENT_ROOT="${EXPERIMENT_DIR}/nccl_tests/container"
 NCCL_TESTS_CONTAINER_TIME_LIMIT="00:10:00"
 NUM_RANKS=$((SLURM_NNODES * SLURM_NTASKS_PER_NODE))
-
-# HuggingFace authentication (for gated models like Llama)
-# Get your token from: https://huggingface.co/settings/tokens
 
 # NCCL environment variables
 export TORCH_NCCL_ASYNC_ERROR_HANDLING=1
@@ -83,7 +78,7 @@ echo "Starting NCCL Tests"
 echo "=========================================="
 
 TEST_NAME="all_reduce_perf"
-TEST_CMD="/nccl-tests/build/${TEST_NAME}"
+TEST_CMD="/opt/nccl-tests/build/${TEST_NAME}"
 TEST_ARGS="-b 8 -e 8G -f 2 -g 1 -d float"
 
 NCCL_TEST_LOG_FOLDER="${NCCL_TESTS_CONTAINER_EXPERIMENT_ROOT}/${NUM_RANKS}/${SLURM_JOB_ID}"
@@ -107,7 +102,7 @@ echo "✅ COMPLETED NCCL Container TEST ${TEST_NAME}"
 # ============================================================================
 
 echo "=========================================="
-echo "Starting Pretraining"
+echo "Starting Megatron Bridge Training"
 echo "=========================================="
 
 # Configure PyTorch distributed rendezvous to avoid port conflicts
@@ -127,6 +122,7 @@ srun --mpi=pmix_v3 \
     --bind "${CONTAINER_BIND_SRC}:${CONTAINER_BIND_DST}" \
     --bind "$DATA_ROOT:/data" \
     --bind "${PROJECT_ROOT}/.hf_cache:/hf_cache" \
+    --bind "${PROJECT_ROOT}/tokenizer:/tokenizer" \
     --pwd "$EXPERIMENT_DIR" \
     "$NEMO_IMAGE" \
     torchrun \

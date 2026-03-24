@@ -1,0 +1,71 @@
+# 1. Build the Docker image
+#   docker build --no-cache --rm -t torchtitan -f DockerfileForEnrootWithTorchtitan .
+# 2. Import into enroot
+#   enroot import dockerd://torchtitan
+# Beforehand, remove old enroot image if needed
+#   enroot remove -f torchtitan
+#   rm -f torchtitan.sqsh
+# 3. Create an enroot container
+#   enroot create --name torchtitan torchtitan.sqsh
+# 4. Start the container
+#   enroot start torchtitan nvidia-smi
+# Example command to run an experiment inside the container
+#   enroot start \
+#     --rw \
+#     --mount /data:/data \
+#     --mount /scripts:/scripts:ro \
+#     --mount /output:/output \
+#     --env-file env.list \
+#     --env EXTRA_VAR=value \
+#     --rdzv_endpoint=${MASTER_ADDR}:${MASTER_PORT} \
+#     --env NCCL_SOCKET_IFNAME=ib0 \
+#     --env NCCL_IB_DISABLE=0 \
+#     nemo-custom+modalities \
+#     bash -c "cd /output && /scripts/run_experiment.sh"
+# Interactive shell example:
+#   enroot start \
+#     --rw \
+#     --mount /data:/data \
+#     --env EXTRA_VAR=value \
+#     torchtitan \
+#     bash
+
+FROM ghcr.io/pytorch/pytorch-nightly:2.11.0.dev20260203-cuda13.0-cudnn9-devel
+
+ENV HTTP_PROXY="http://10.130.0.8:3128/"
+ENV HTTPS_PROXY="http://10.130.0.8:3128/"
+
+ENV VIRTUAL_ENV=/opt/venv
+ENV PATH="$VIRTUAL_ENV/bin:$PATH"
+
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends \
+        ca-certificates \
+        git \
+        numactl \
+        python3-venv && \
+    rm -rf /var/lib/apt/lists/*
+
+RUN python -m venv "$VIRTUAL_ENV" && \
+    pip install --no-cache-dir --upgrade pip
+
+RUN cd /opt && git clone --depth=1 --branch soofi_benchmarking --config http.proxy=http://10.130.0.8:3128 https://github.com/le1nux/torchtitan.git && \
+    cd torchtitan && \
+    pip install --no-cache-dir . && \
+    pip install --no-cache-dir wandb
+
+# ---- Create some directories as potential mount points for data and outputs ----
+
+# Add additional directories to an existing container via
+#   enroot start --rw nemo-custom bash -lc 'mkdir -p /more_data'
+
+RUN mkdir -p /data && \
+    mkdir -p /output && \
+    mkdir -p /scripts && \
+    mkdir -p /results && \
+    mkdir -p /logs && \
+    mkdir -p /checkpoints && \
+    mkdir -p /config && \
+    mkdir -p /cache/hf_cache && \
+    mkdir -p /cache/data && \
+    mkdir -p /workspace/SoofiTraining

@@ -8,12 +8,12 @@
 #SBATCH --job-name=megatron-bridge-train
 #SBATCH --account=euhpc_e05_119
 #SBATCH --partition=boost_usr_prod
-#SBATCH --qos=boost_qos_dbg #normal
+#SBATCH --qos=normal #boost_qos_dbg
 #SBATCH --nodes=4
 #SBATCH --ntasks-per-node=4
 #SBATCH --cpus-per-task=8
 #SBATCH --gpus-per-node=4
-#SBATCH --time=00:20:00
+#SBATCH --time=12:00:00
 #SBATCH --output=%x-%j.out.log
 #SBATCH --error=%x-%j.err.log
 #SBATCH --exclusive
@@ -27,8 +27,7 @@ module purge
 
 PROJECT_ROOT="/leonardo_work/EUHPC_E05_119/dfitzek0/SoofiTraining"
 DATA_ROOT="/leonardo_work/EUHPC_E05_119/dfitzek0/data"
-CHECKPOINTS_ROOT="/leonardo_scratch/large/userexternal/dfitzek0/checkpoints"
-RUN_SCRIPT="llama31_8b_recipe.py"
+RUN_SCRIPT="qwen3_32b_with_gpt_oss_tokenizer_recipe.py"
 
 # ============================================================================
 # NOTE CHANGE ABOVE NEEDED FOR YOUR SYSTEM !!!
@@ -41,11 +40,7 @@ NEMO_EXPERIMENT_ROOT="${EXPERIMENT_DIR}"
 mkdir -p "${EXPERIMENT_DIR}"
 mkdir -p "${NEMO_EXPERIMENT_ROOT}"
 
-# Link checkpoints directory to experiment directory
-ln -s "${CHECKPOINTS_ROOT}" "${EXPERIMENT_DIR}/checkpoints"
-
 cp "${RUN_SCRIPT}" "${EXPERIMENT_DIR}/"
-cp "$0" "${EXPERIMENT_DIR}/"
 
 # Container paths
 NEMO_IMAGE="/leonardo_work/EUHPC_D21_101/deployment/singularity/images/nemo_25_11_nccl_2_29_2.sif"
@@ -72,7 +67,7 @@ export HF_DATASETS_OFFLINE=1
 export TRANSFORMERS_OFFLINE=1
 export HF_HUB_OFFLINE=1
 export WANDB_MODE=offline
-export SINGULARITYENV_HF_HOME="/.hf_cache"
+export SINGULARITYENV_HF_HOME="/hf_cache"
 
 # ============================================================================
 # NCCL TESTS (inside Modalities container)
@@ -126,9 +121,8 @@ srun --mpi=pmix_v3 \
     singularity exec --nv \
     --bind "${CONTAINER_BIND_SRC}:${CONTAINER_BIND_DST}" \
     --bind "$DATA_ROOT:/data" \
-    --bind "${PROJECT_ROOT}/.hf_cache:/.hf_cache" \
+    --bind "${PROJECT_ROOT}/.hf_cache:/hf_cache" \
     --bind "${PROJECT_ROOT}/tokenizer:/tokenizer" \
-    --bind "${CHECKPOINTS_ROOT}:/checkpoints" \
     --pwd "$EXPERIMENT_DIR" \
     "$NEMO_IMAGE" \
     torchrun \

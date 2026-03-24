@@ -3,7 +3,7 @@
 # - Python venv outside of Docker container with `python -m pip install nemo-evaluator-launcher`
 #
 # Notes:
-# - Adapt checkpoint_path, served_model_name and tokenizer as needed.
+# - Adapt output_dir, checkpoint_path, served_model_name and tokenizer as needed.
 # - Make sure HF_TOKEN env var is set to access gated models and tokenizers.
 # - Comment out limit_samples for full evaluation runs!
 #
