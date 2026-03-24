@@ -9,6 +9,8 @@
 ## Array config: set the upper bound to NUM_CHUNKS-1
 #SBATCH --array=0-19
 
+set -euo pipefail
+
 # Paths (set these to real host locations before submitting):
 OUTPUT_BASE="${PIPELINE_OUTPUT_DIR:?PIPELINE_OUTPUT_DIR is not set}"
 CHUNK_DIR="${OUTPUT_BASE}/chunked"

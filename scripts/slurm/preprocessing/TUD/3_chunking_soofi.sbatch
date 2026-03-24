@@ -9,6 +9,8 @@
 ## Array config: set the upper bound to (num_files/FILES_PER_JOB)-1
 #SBATCH --array=0-30
 
+set -euo pipefail
+
 # Paths (provided by 0_submit_pipeline.sh):
 CONTAINER_IMAGE="${CONTAINER_IMAGE:?CONTAINER_IMAGE is not set}"
 SOOFI_TRAINING_DIR="${SOOFI_TRAINING_DIR:?SOOFI_TRAINING_DIR is not set}"

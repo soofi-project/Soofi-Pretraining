@@ -3,8 +3,8 @@
 #SBATCH --tasks-per-node=1
 #SBATCH --cpus-per-task=1
 #SBATCH --time=24:00:00
-#SBATCH --output=/home/richard.rutmann/logs/soofi_preprocessing/2a_shuffling_min_mem_%j.out
-#SBATCH --error=/home/richard.rutmann/logs/soofi_preprocessing/2a_shuffling_min_mem_%j.err
+#SBATCH --output=/home/richard.rutmann/logs/soofi_preprocessing/2_shuffling_min_mem_%j.out
+#SBATCH --error=/home/richard.rutmann/logs/soofi_preprocessing/2_shuffling_min_mem_%j.err
 # NOTE:
 # - Do NOT hardcode --mem here; pass it via `sbatch --mem=...` per job.
 # - Do NOT hardcode --array here if you want per-file mem; submit one job per file.

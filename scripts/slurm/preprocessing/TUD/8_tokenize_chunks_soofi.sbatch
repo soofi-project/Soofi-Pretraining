@@ -8,6 +8,8 @@
 #SBATCH --error=/home/richard.rutmann/logs/soofi_preprocessing/8_tokenize_chunks_%j.err
 #SBATCH --array=0-19
 
+set -euo pipefail
+
 # Paths (provided by 0_submit_pipeline.sh):
 CONTAINER_IMAGE="${CONTAINER_IMAGE:?CONTAINER_IMAGE is not set}"
 SOOFI_TRAINING_DIR="${SOOFI_TRAINING_DIR:?SOOFI_TRAINING_DIR is not set}"

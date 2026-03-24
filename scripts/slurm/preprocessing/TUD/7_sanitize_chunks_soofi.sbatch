@@ -8,6 +8,8 @@
 #SBATCH --error=/home/richard.rutmann/logs/soofi_preprocessing/7_sanitize_chunks_%j.err
 #SBATCH --array=0-19
 
+set -euo pipefail
+
 # Paths (provided by 0_submit_pipeline.sh):
 CONTAINER_IMAGE="${CONTAINER_IMAGE:?CONTAINER_IMAGE is not set}"
 SOOFI_TRAINING_DIR="${SOOFI_TRAINING_DIR:?SOOFI_TRAINING_DIR is not set}"
@@ -21,7 +23,7 @@ fi
 
 # Paths inside the container:
 ROOT_DIR=${OUTPUT_BASE}/chunked_shuffled
-OUTPUT_DIR=${OUTPUT_BASE}/chunked_sanitized_missing
+OUTPUT_DIR=${OUTPUT_BASE}/chunked_sanitized
 mkdir -p "$OUTPUT_DIR"
 
 SANITIZE_LOG_DIR="${OUTPUT_DIR}/sanitize_logs"

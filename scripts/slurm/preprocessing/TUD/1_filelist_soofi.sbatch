@@ -6,6 +6,7 @@
 #SBATCH --error=/home/richard.rutmann/logs/soofi_preprocessing/1_filelist_%j.err
 #SBATCH --time=01:00:00
 
+set -euo pipefail
 
 # Paths (provided by 0_submit_pipeline.sh):
 CONTAINER_IMAGE="${CONTAINER_IMAGE:?CONTAINER_IMAGE is not set}"

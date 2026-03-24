@@ -8,6 +8,8 @@
 #SBATCH --error=/home/richard.rutmann/logs/soofi_preprocessing/6_shuffling_%j.err
 #SBATCH --array=1-20  # array range should match the number of chunks used in chunking step
 
+set -euo pipefail
+
 # Paths (provided by 0_submit_pipeline.sh):
 CONTAINER_IMAGE="${CONTAINER_IMAGE:?CONTAINER_IMAGE is not set}"
 SOOFI_TRAINING_DIR="${SOOFI_TRAINING_DIR:?SOOFI_TRAINING_DIR is not set}"

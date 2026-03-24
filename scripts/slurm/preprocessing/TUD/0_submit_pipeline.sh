@@ -214,16 +214,16 @@ if [[ -n "${PIPELINE_NODELIST:-}" ]]; then
 fi
 
 j2="$(sbatch --parsable \
-  --dependency="afterany:${j1}" \
+  --dependency="afterok:${j1}" \
   --output="${PIPELINE_LOG_DIR}/2_submit_jobs_%j.out" \
   --error="${PIPELINE_LOG_DIR}/2_submit_jobs_%j.err" \
   "${nodelist_args[@]}" \
   --export="${COMMON_EXPORTS},WAIT_FOR_CHILDREN=1" \
   "${SCRIPTS_DIR}/2_submit_jobs.sh")"
-echo "2a_shuffling (submit+wait): $j2"
+echo "2_shuffling (submit+wait): $j2"
 
 j3="$(submit "$j2" "${SCRIPTS_DIR}/3_chunking_soofi.sbatch" "$CHUNK_ARRAY_SPEC")"
-echo "3a_chunking: $j3"
+echo "3_chunking: $j3"
 submit_cleanup "$j3" "file_list" "${PIPELINE_OUTPUT_DIR}/file_list.txt"
 submit_cleanup "$j3" "shuffled" "${PIPELINE_OUTPUT_DIR}/shuffled"
 
@@ -242,7 +242,7 @@ j7="$(submit "$j6" "${SCRIPTS_DIR}/7_sanitize_chunks_soofi.sbatch" "$NUM_CHUNKS_
 echo "7_sanitize: $j7"
 submit_cleanup "$j7" "chunked_shuffled" "${PIPELINE_OUTPUT_DIR}/chunked_shuffled"
 
-j8="$(submit "$j7" "${SCRIPTS_DIR}/7_tokenize_chunks_soofi.sbatch" "$NUM_CHUNKS_ARRAY_SPEC")"
+j8="$(submit "$j7" "${SCRIPTS_DIR}/8_tokenize_chunks_soofi.sbatch" "$NUM_CHUNKS_ARRAY_SPEC")"
 echo "8_tokenize: $j8"
 submit_cleanup "$j8" "chunked_sanitized" "${PIPELINE_OUTPUT_DIR}/chunked_sanitized"
 

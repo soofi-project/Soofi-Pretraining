@@ -128,7 +128,7 @@ if [[ "${#jobids[@]}" -eq 0 ]]; then
 fi
 
 # Persist job ids for debugging/audit
-jid_file="${SLURM_SUBMIT_DIR:-$PWD}/2a_submitted_jobids.txt"
+jid_file="${SLURM_SUBMIT_DIR:-$PWD}/2_submitted_jobids.txt"
 printf "%s\n" "${jobids[@]}" > "$jid_file"
 echo "Wrote jobids to: $jid_file"
 

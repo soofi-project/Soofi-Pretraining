@@ -133,11 +133,12 @@ def sanitize_jsonl(
                 parsed_obj = None
                 if validate_json:
                     try:
-                        # json.loads accepts bytes and decodes as UTF-8.
-                        parsed_obj = json.loads(sanitized)
-                    except UnicodeDecodeError:
-                        # Fall back to replacement decoding and validate that.
-                        parsed_obj = json.loads(sanitized.decode("utf-8", errors="replace"))
+                        try:
+                            # json.loads accepts bytes and decodes as UTF-8.
+                            parsed_obj = json.loads(sanitized)
+                        except UnicodeDecodeError:
+                            # Fall back to replacement decoding and validate that.
+                            parsed_obj = json.loads(sanitized.decode("utf-8", errors="replace"))
                     except json.JSONDecodeError:
                         stats.json_validate_failures += 1
                         if bad_log_handle is not None:
