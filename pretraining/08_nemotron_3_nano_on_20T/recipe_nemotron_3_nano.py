@@ -81,7 +81,7 @@ def main() -> None:
         timing_log_level=0,
         tensorboard_dir=f"{experiment_dir}/logs/tensorboard",
         wandb_entity="soofi-exchange",
-        wandb_project="pretrain-nemotron-3-nano-on-20T",
+        wandb_project="pretrain-nemotron-3-nano-on-20T-3",
         wandb_exp_name=f"{os.getenv("SLURM_JOB_ID", "0")}",
         wandb_save_dir=f"{experiment_dir}/logs",
     )
