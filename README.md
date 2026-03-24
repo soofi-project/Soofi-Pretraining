@@ -48,7 +48,32 @@ For a seamless development experience in VS Code, you can use the following `.de
 ```
 
 ### 2. Prepare Data
-Ensure your data is tokenized in Megatron format (`.bin` and `.idx`).
+Training expects tokenized datasets in Megatron format (`.bin` and `.idx`).
+
+#### Slurm preprocessing pipeline (JSONL  Tokenized Megatron)
+We provide a Slurm pipeline that:
+
+1. Creates a file list of all JSONL files
+2. Shuffles each JSONL file individually (one job per file, with per-file memory)
+3. Chunks the shuffled files into `NUM_CHUNKS` shard files (round-robin over input files)
+4. Merges per-task chunk outputs into global `chunk_*.jsonl`
+5. Creates a file list for the merged chunk files
+6. Shuffles the chunk files
+7. Tokenizes each chunk with `/opt/megatron-lm/tools/preprocess_data.py`
+
+Entry point scripts (cluster-specific) live here:
+
+*   `scripts/slurm/preprocessing`
+
+Before running, open the scripts and adapt the host/container paths (e.g. `APPTAINER_IMAGE`, `SOOFI_TRAINING_DIR`, `DATA_DIR`, cache directories). Then submit the pipeline:
+
+```bash
+cd scripts/slurm/preprocessing/OTC
+bash 0_submit_pipeline.sh
+```
+
+For more details on each step (and the non-Slurm equivalents), see `src/preprocessing/README.md`.
+
 Prefixes for the datasets used in examples:
 *   `/data/dataset_1/tokenized/train_text_document`
 *   `/data/dataset_2/tokenized/train_text_document`
