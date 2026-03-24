@@ -194,7 +194,6 @@ WORLD_SIZE=$(( SLURM_NNODES * SLURM_NTASKS_PER_NODE ))
 
 srun --mpi=pmix \
     --output="$OUTPUT_LOG_FILE_PATH" \
-    --error="$ERROR_LOG_FILE_PATH" \
     --container-image=${NEMO_CONTAINER_IMAGE} \
     --container-mounts=${EXPERIMENT_DIR}:/results,${HF_HOME_ON_HOST}:/hf_home,${DATA_DIR_ON_HOST}:${DATA_DIR_ON_HOST},${HOME_MOUNT_SOURCE}:${HOME_MOUNT_TARGET},${DATA_CACHE_ON_HOST}:/cache/dataset_indices \
     bash -lc "\
