@@ -1,7 +1,7 @@
 #!/bin/bash
 #SBATCH --nodes=1
 #SBATCH --tasks-per-node=1
-#SBATCH --cpus-per-task=1
+#SBATCH --cpus-per-task=4
 #SBATCH --time=24:00:00
 #SBATCH --output=/home/richard.rutmann/logs/soofi_preprocessing/2_shuffling_min_mem_%j.out
 #SBATCH --error=/home/richard.rutmann/logs/soofi_preprocessing/2_shuffling_min_mem_%j.err
@@ -22,7 +22,7 @@ if [[ "$CONTAINER_RUNTIME" != "apptainer" && "$CONTAINER_RUNTIME" != "singularit
 fi
 FILE_LIST="${PIPELINE_OUTPUT_DIR:?PIPELINE_OUTPUT_DIR is not set}/file_list.txt"
 ROOT_DIR="${PIPELINE_INPUT_DIR:?PIPELINE_INPUT_DIR is not set}"
-OUTPUT_DIR="${PIPELINE_OUTPUT_DIR}/shuffled"
+OUTPUT_DIR="${PIPELINE_OUTPUT_DIR}/2_shuffled"
 mkdir -p "$OUTPUT_DIR"
 
 export OMP_NUM_THREADS=${SLURM_CPUS_PER_TASK:-1}
@@ -68,6 +68,7 @@ unset SLURM_MEM_PER_GPU || true
 
 for idx in "${TASK_LINE_INDICES[@]}"; do
   srun "$CONTAINER_RUNTIME" exec \
+    --pwd /opt/SoofiTraining \
     -B "${SOOFI_TRAINING_DIR}:/opt/SoofiTraining" \
     -B "${ROOT_DIR}:${ROOT_DIR}" \
     -B "${OUTPUT_DIR}:${OUTPUT_DIR}" \

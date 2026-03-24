@@ -18,7 +18,7 @@ if [[ "$CONTAINER_RUNTIME" != "apptainer" && "$CONTAINER_RUNTIME" != "singularit
   exit 1
 fi
 OUTPUT_BASE="${PIPELINE_OUTPUT_DIR:?PIPELINE_OUTPUT_DIR is not set}"
-DATA_DIR="${OUTPUT_BASE}/chunked_merged"
+DATA_DIR="${OUTPUT_BASE}/4_chunked_merged"
 
 export OMP_NUM_THREADS=$SLURM_CPUS_PER_TASK
 
@@ -27,6 +27,7 @@ echo "START TIME: $(date)"
 # Launch the job via srun; Apptainer provides GPUs with --nv.
 # Additional bind mounts (-B) can be added for datasets, scratch, etc.
 srun "$CONTAINER_RUNTIME" exec \
+  --pwd /opt/SoofiTraining \
   -B "$SOOFI_TRAINING_DIR:/opt/SoofiTraining" \
   -B "$DATA_DIR:$DATA_DIR" \
   "$CONTAINER_IMAGE" \

@@ -1,9 +1,9 @@
 #!/bin/bash
 #SBATCH --nodes=1
 #SBATCH --tasks-per-node=1
-#SBATCH --cpus-per-task=8
+#SBATCH --cpus-per-task=32
 #SBATCH --time=168:00:00
-#SBATCH --mem=250G
+#SBATCH --mem=234G
 #SBATCH --output=/home/richard.rutmann/logs/soofi_preprocessing/8_tokenize_chunks_%j.out
 #SBATCH --error=/home/richard.rutmann/logs/soofi_preprocessing/8_tokenize_chunks_%j.err
 #SBATCH --array=0-19
@@ -20,13 +20,13 @@ if [[ "$CONTAINER_RUNTIME" != "apptainer" && "$CONTAINER_RUNTIME" != "singularit
   exit 1
 fi
 HF_TOKEN_FILE="${HOME}/.config/huggingface/token" # Optional: Read HF token from a protected file (do NOT hardcode into the script).
-HF_CACHE_DIR="/data/octopus/p_gptx/rrutmann/cache/huggingface" # Put HF caches somewhere writable and shared
+HF_CACHE_DIR="/data/cache/hf_cache" # Put HF caches somewhere writable and shared
 TOKENIZER_MODEL="nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16"
 OUTPUT_BASE="${PIPELINE_OUTPUT_DIR:?PIPELINE_OUTPUT_DIR is not set}"
 
 # Paths inside the container:
-ROOT_DIR=${OUTPUT_BASE}/chunked_shuffled_sanitized
-OUTPUT_DIR=${OUTPUT_BASE}/chunked_tokenized_missing
+ROOT_DIR=${OUTPUT_BASE}/7_chunked_sanitized
+OUTPUT_DIR=${OUTPUT_BASE}/8_chunked_tokenized
 mkdir -p "$OUTPUT_DIR"
 
 # Optional HF auth: only error if HF_TOKEN_FILE is set (non-empty) AND missing.
@@ -53,10 +53,16 @@ export APPTAINERENV_HUGGINGFACE_HUB_CACHE="$HF_CACHE_DIR/hub"
 
 echo "START TIME: $(date)"
 
+# Some clusters export multiple SLURM_MEM_PER_* variables simultaneously.
+# srun requires exactly one memory mode and fails if conflicting modes are set.
+unset SLURM_MEM_PER_CPU || true
+unset SLURM_MEM_PER_GPU || true
+
 # Launch the job via srun.
 # Additional bind mounts (-B) can be added for datasets, scratch, etc.
 # Bind TMP_DIR explicitly so the container can read/write it.
 srun "$CONTAINER_RUNTIME" exec \
+  --pwd /opt/SoofiTraining \
   -B "$SOOFI_TRAINING_DIR:/opt/SoofiTraining" \
   -B "$OUTPUT_BASE:$OUTPUT_BASE" \
   -B "$HF_CACHE_DIR:$HF_CACHE_DIR" \

@@ -1,11 +1,11 @@
 #!/bin/bash
 #SBATCH --nodes=1
 #SBATCH --tasks-per-node=1
-#SBATCH --cpus-per-task=1
+#SBATCH --cpus-per-task=4
 #SBATCH --time=168:00:00
 #SBATCH --output=/home/richard.rutmann/logs/soofi_preprocessing/4_merge_chunk_arrays_%j.out
 #SBATCH --error=/home/richard.rutmann/logs/soofi_preprocessing/4_merge_chunk_arrays_%j.err
-#SBATCH --mem=10G
+#SBATCH --mem=30G
 ## Array config: set the upper bound to NUM_CHUNKS-1
 #SBATCH --array=0-19
 
@@ -13,10 +13,10 @@ set -euo pipefail
 
 # Paths (set these to real host locations before submitting):
 OUTPUT_BASE="${PIPELINE_OUTPUT_DIR:?PIPELINE_OUTPUT_DIR is not set}"
-CHUNK_DIR="${OUTPUT_BASE}/chunked"
+CHUNK_DIR="${OUTPUT_BASE}/3_chunked"
 echo "START TIME: $(date)"
 
-FINAL_OUT="${OUTPUT_BASE}/chunked_merged"
+FINAL_OUT="${OUTPUT_BASE}/4_chunked_merged"
 mkdir -p "$FINAL_OUT"
 
 cat $CHUNK_DIR/task_*"/chunk_${SLURM_ARRAY_TASK_ID}.jsonl" \

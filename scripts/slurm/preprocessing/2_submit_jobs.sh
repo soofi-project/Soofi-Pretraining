@@ -15,7 +15,7 @@ SOOFI_TRAINING_DIR="${SOOFI_TRAINING_DIR:?SOOFI_TRAINING_DIR is not set}"
 
 MIN_MEM_GB=1       # minimum memory to request per job
 OVERHEAD_GB=20     # fixed overhead
-SHUFFLE_FILES_PER_JOB="${SHUFFLE_FILES_PER_JOB:-5}"  # files handled by one shuffling job
+SHUFFLING_FILES_PER_TASK="${SHUFFLING_FILES_PER_TASK:-${SHUFFLE_SOURCE_FILES_PER_JOB:-${SHUFFLE_FILES_PER_JOB:-5}}}"  # source files handled by one shuffling task
 
 # If set to 1, this script will wait until all submitted jobs have finished (any status).
 WAIT_FOR_CHILDREN="${WAIT_FOR_CHILDREN:-1}"
@@ -33,8 +33,8 @@ if [[ ! -f "$FILE_LIST" ]]; then
   exit 1
 fi
 
-if ! [[ "$SHUFFLE_FILES_PER_JOB" =~ ^[1-9][0-9]*$ ]]; then
-  echo "ERROR: SHUFFLE_FILES_PER_JOB must be a positive integer (got: $SHUFFLE_FILES_PER_JOB)" >&2
+if ! [[ "$SHUFFLING_FILES_PER_TASK" =~ ^[1-9][0-9]*$ ]]; then
+  echo "ERROR: SHUFFLING_FILES_PER_TASK must be a positive integer (got: $SHUFFLING_FILES_PER_TASK)" >&2
   exit 1
 fi
 
@@ -76,7 +76,7 @@ if [[ "$total_valid" -eq 0 ]]; then
   exit 0
 fi
 
-echo "Preparing shuffling submissions: total_valid_files=$total_valid shuffle_files_per_job=$SHUFFLE_FILES_PER_JOB"
+echo "Preparing shuffling submissions: total_valid_files=$total_valid shuffling_files_per_task=$SHUFFLING_FILES_PER_TASK"
 
 nodelist_args=()
 if [[ -n "$NODELIST" ]]; then
@@ -84,8 +84,8 @@ if [[ -n "$NODELIST" ]]; then
 fi
 
 batch_idx=0
-for ((start=0; start<total_valid; start+=SHUFFLE_FILES_PER_JOB)); do
-  end=$(( start + SHUFFLE_FILES_PER_JOB ))
+for ((start=0; start<total_valid; start+=SHUFFLING_FILES_PER_TASK)); do
+  end=$(( start + SHUFFLING_FILES_PER_TASK ))
   if (( end > total_valid )); then
     end=$total_valid
   fi
