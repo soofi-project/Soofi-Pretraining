@@ -1,0 +1,10 @@
+[Unit]
+Description=Run Slurm cluster watch every 15 minutes
+
+[Timer]
+OnCalendar=*-*-* *:00/15:00
+Persistent=true
+Unit=cluster-watch.service
+
+[Install]
+WantedBy=timers.target
