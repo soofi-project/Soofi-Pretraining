@@ -92,6 +92,7 @@ def main() -> None:
     # === Checkpointing ===
     config.checkpoint.dist_ckpt_optim_fully_reshardable = True
     checkpoint_dir = f"{experiment_dir}/checkpoints"
+    # config.checkpoint.ckpt_step = 40000
     config.checkpoint.save = checkpoint_dir
     config.checkpoint.load = checkpoint_dir
     config.checkpoint.save_interval = 1000
