@@ -204,7 +204,7 @@ srun --mpi=pmix \
       export MASTER_PORT=${MASTER_PORT}
       cd /results && \
       numactl --cpunodebind=\$((SLURM_LOCALID/4)) --membind=\$((SLURM_LOCALID/4)) \
-      python ${RUN_SCRIPT_STORE}" || { echo "Training failed, check logs"; exit 1; }
+      python ${RUN_SCRIPT_STORE}"
 
 echo "=========================================="
 echo "Job completed at: $(date)"
