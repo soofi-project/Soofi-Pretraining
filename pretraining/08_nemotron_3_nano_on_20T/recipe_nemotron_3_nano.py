@@ -86,7 +86,7 @@ def main() -> None:
         log_world_size_to_tensorboard=True,
         log_runtime_to_tensorboard=True,
         log_validation_ppl_to_tensorboard=True,
-        timing_log_level=0,
+        timing_log_level=2,
         tensorboard_dir=f"{experiment_dir}/logs/tensorboard",
         wandb_entity="soofi-exchange",
         wandb_project="pretrain-nemotron-3-nano-on-20T-3",
