@@ -107,7 +107,7 @@ def main() -> None:
 
     # === Garbage collection === 
     config.train.manual_gc = True
-    config.train.manual_gc_interval = 100
+    config.train.manual_gc_interval = 101
 
     # === Dataset ===
     datadir = "/data/pretraining/20T_ende/megatron"
