@@ -2,7 +2,7 @@
 
 #SBATCH --job-name=backup-m-bridge-checkpoint-to-s3
 #SBATCH --partition=dev
-#SBATCH --qos=small
+#SBATCH --qos=normal
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=12

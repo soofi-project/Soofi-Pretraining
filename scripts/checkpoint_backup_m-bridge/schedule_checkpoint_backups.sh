@@ -5,13 +5,15 @@ set -euo pipefail
 usage() {
   cat <<'USAGE'
 Usage:
-  schedule_checkpoint_backups.sh <checkpoint_root> <s3_destination>
+  schedule_checkpoint_backups.sh <checkpoint_root> <s3_destination> [iteration_divisor]
 
 Arguments:
   checkpoint_root  Root containing `iter_<iteration>` directories and
                    `latest_checkpointed_iteration.txt`.
   s3_destination   `rclone` destination root, e.g.
                    `otc-s3:soofi/checkpoints/bridge/nano_on_20T`.
+  iteration_divisor Optional. Only iterations divisible by this value are
+                    handled. Default: `1`
 
 Environment variables:
   SBATCH_SCRIPT     Path to the sbatch wrapper.
@@ -22,6 +24,8 @@ Environment variables:
   SQUEUE_BIN        Path to the `squeue` binary. Default: `squeue`
   MARKER_NAME       Remote marker written after a successful upload.
                     Default: `.backup_complete`
+  ITERATION_DIVISOR Only handle iterations divisible by this value.
+                    Overridden by argument 3. Default: `1`
   DRY_RUN           When `true`, print actions without submitting jobs.
                     Default: `false`
 
@@ -30,19 +34,25 @@ Examples:
     /data/results/nemotron-3-nano_on_20T_tokens/the-big-run-2/checkpoints \
     otc-s3:soofi/checkpoints/bridge/nano_on_20T
 
+  schedule_checkpoint_backups.sh \
+    /data/results/nemotron-3-nano_on_20T_tokens/the-big-run-2/checkpoints \
+    otc-s3:soofi/checkpoints/bridge/nano_on_20T \
+    4000
+
   DRY_RUN=true schedule_checkpoint_backups.sh \
     /data/results/nemotron-3-nano_on_20T_tokens/the-big-run-2/checkpoints \
     otc-s3:soofi/checkpoints/bridge/nano_on_20T
 USAGE
 }
 
-if [[ $# -ne 2 ]]; then
+if [[ $# -lt 2 || $# -gt 3 ]]; then
   usage >&2
   exit 1
 fi
 
 CHECKPOINT_ROOT="$1"
 S3_DESTINATION="$2"
+ITERATION_DIVISOR="${3:-${ITERATION_DIVISOR:-1}}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SBATCH_SCRIPT="${SBATCH_SCRIPT:-${SCRIPT_DIR}/backup_iteration_to_s3.sh}"
 SBATCH_BIN="${SBATCH_BIN:-sbatch}"
@@ -51,6 +61,16 @@ RCLONE_BIN="${RCLONE_BIN:-rclone}"
 SQUEUE_BIN="${SQUEUE_BIN:-squeue}"
 MARKER_NAME="${MARKER_NAME:-.backup_complete}"
 DRY_RUN="${DRY_RUN:-false}"
+
+if [[ ! "$ITERATION_DIVISOR" =~ ^[1-9][0-9]*$ ]]; then
+  echo "Error: iteration divisor must be a positive integer: $ITERATION_DIVISOR" >&2
+  exit 1
+fi
+
+iteration_is_selected() {
+  local iteration="$1"
+  (( iteration % ITERATION_DIVISOR == 0 ))
+}
 
 if [[ ! -d "$CHECKPOINT_ROOT" ]]; then
   echo "Error: checkpoint root not found: $CHECKPOINT_ROOT" >&2
@@ -176,6 +196,11 @@ for latest_file in "${CHECKPOINT_ROOT%/}"/latest_*; do
     fi
 
     if [[ "$latest_basename" == "latest_train_state.pt" ]]; then
+      if ! iteration_is_selected "$latest_iteration"; then
+        echo "Skipping latest_train_state.pt because latest iteration $latest_iteration is not divisible by $ITERATION_DIVISOR"
+        continue
+      fi
+
       printf -v ITERATION_PADDED "%07d" "$latest_iteration"
       sync_file "$latest_file" "${S3_DESTINATION%/}/latest_train_state_${ITERATION_PADDED}.pt"
       continue
@@ -207,6 +232,10 @@ for checkpoint_dir_name in "${checkpoint_dirs[@]}"; do
 
   iteration=$((10#$iteration_text))
   job_name="backup-m-bridge-checkpoint-to-s3-${checkpoint_dir_name}"
+
+  if ! iteration_is_selected "$iteration"; then
+    continue
+  fi
 
   if (( iteration > latest_iteration )); then
     continue
@@ -265,5 +294,5 @@ if (( contiguous_remote_latest_iteration > remote_latest_iteration )); then
 fi
 
 if [[ "$submitted_any" != "true" ]]; then
-  echo "No missing completed checkpoints found after remote iteration $remote_latest_iteration and up to local iteration $latest_iteration"
+  echo "No missing completed checkpoints found for divisor $ITERATION_DIVISOR after remote iteration $remote_latest_iteration and up to local iteration $latest_iteration"
 fi
