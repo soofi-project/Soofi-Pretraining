@@ -1,0 +1,9 @@
+[Unit]
+Description=Schedule Modalities checkpoint conversions to Hugging Face format
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/dev/SoofiTraining
+ExecStart=%h/dev/SoofiTraining/scripts/checkpoint_conversion_modalities/run_schedule_hf_conversions_with_systemd.sh /data/results/modalities/modalities-run-on-3T /data/results/hf_exports/modalities-8B-run-on-1T
