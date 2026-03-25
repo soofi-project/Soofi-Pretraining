@@ -84,9 +84,9 @@ SOOFI_TRAINING_DIR="/data/user/richard.rutmann/repos/SoofiTraining"
 # common parameters
 PIPELINE_NODELIST=""
 PIPELINE_CONTAINER_RUNTIME="singularity"  # allowed: apptainer | singularity
-CHUNKING_FILES_PER_TASK=5
-SHUFFLING_FILES_PER_TASK=5
-NUM_CHUNKS=10 #600
+CHUNKING_FILES_PER_TASK=100
+SHUFFLING_FILES_PER_TASK=100
+NUM_CHUNKS=600
 CLEAN_INTERMEDIATE=0  # 1 => remove intermediates when safe, 0 => keep intermediates for debugging
 mkdir -p "$PIPELINE_LOG_DIR"
 
