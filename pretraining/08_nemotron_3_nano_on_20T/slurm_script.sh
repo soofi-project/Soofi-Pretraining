@@ -4,7 +4,7 @@
 # Run Megatron Bridge Training of Nemotron 3 Nano architecture
 # ============================================================================
 
-#SBATCH --job-name=pretrain-nemotron-3-nano-20T
+#SBATCH --job-name=all2all-pretrain-nemotron-3-nano-20T
 #SBATCH --partition=all
 #SBATCH --qos=critical
 #SBATCH --nodes=64
@@ -12,10 +12,10 @@
 ##SBATCH --cpus-per-task=27
 #SBATCH --gpus-per-node=8
 #SBATCH --mem=0
-#SBATCH --output=logs/%x-%j.out.log
-#SBATCH --error=logs/%x-%j.err.log
+#SBATCH --output=/data/results/logs/%x-%j.out.log
+##SBATCH --error=/data/results/logs/%x-%j.err.log
 #SBATCH --exclusive
-#SBATCH --array=0-9
+#SBATCH --array=0-9%1
 
 set -Eeuxo pipefail
 echo "Script parameters: $@"
@@ -53,6 +53,8 @@ export GLOO_SOCKET_IFNAME="bond0"
 export SLURM_CPU_BIND="none"
 ############### added by ms - end
 
+export TORCH_NCCL_TRACE_BUFFER_SIZE=10485760  # 10MB
+export TORCH_NCCL_DUMP_ON_TIMEOUT=1
 
 # ============================================================================
 # NOTE CHANGE BELOW NEEDED FOR YOUR SYSTEM !!!
@@ -186,6 +188,7 @@ fi
 mkdir -p "${HOME_MOUNT_SOURCE}"
 export OUTPUT_LOG_FILE_PATH="${EXPERIMENT_DIR}/logs/slurm-srun-${SLURM_JOB_ID}.out.log"
 export ERROR_LOG_FILE_PATH="${EXPERIMENT_DIR}/logs/slurm-srun-${SLURM_JOB_ID}.err.log"
+# --error="$ERROR_LOG_FILE_PATH" \
 
 MASTER_ADDR=$(scontrol show hostnames "$SLURM_JOB_NODELIST" | head -n 1)
 MASTER_PORT=$(( 15000 + SLURM_JOB_ID % 20000 ))
