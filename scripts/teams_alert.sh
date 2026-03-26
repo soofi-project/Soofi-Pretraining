@@ -57,9 +57,9 @@ EOF
 COLOR="attention"
 
 WEBHOOK_URLS=(
-    "https://example.webhook.office.com/webhookb2/your-url-1"
-    "https://example.webhook.office.com/webhookb2/your-url-2"
+    "${TEAMS_ALERT_URL}"
 )
+
 
 if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
 	cat <<'EOF'
@@ -130,6 +130,7 @@ for WEBHOOK_URL in "${WEBHOOK_URLS[@]}"; do
 		continue
 	fi
 	curl \
+        --proxy "http://10.130.0.8:3128" \
 		--header "Content-Type: application/json" \
 		--request POST \
 		--data "${JSON}" \
