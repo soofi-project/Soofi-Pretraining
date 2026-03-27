@@ -10,7 +10,7 @@ Usage:
 This script snapshots `sinfo` node states for the `all` partition, compares them
 to the previous run, and sends Teams alerts when:
   - a node newly enters a watched bad state such as `drain`, `down`, or `drng`
-  - a node was `idle` on the previous check and is still `idle` now
+  - nodes were `idle` on the previous check and are still `idle` now
 
 Environment variables:
   PARTITION         Slurm partition to inspect. Default: `all`
@@ -137,7 +137,7 @@ join_lines() {
 }
 
 new_bad_state_lines=()
-persistent_idle_lines=()
+persistent_idle_count=0
 
 if [[ "$had_previous_state" == true ]]; then
   while IFS=$'\t' read -r node current_state; do
@@ -150,15 +150,16 @@ if [[ "$had_previous_state" == true ]]; then
     fi
 
     if [[ "$previous_state" == "idle" && "$current_state" == "idle" ]]; then
-      persistent_idle_lines+=("- ${node}: idle for at least two checks (${previous_check_label} -> now)")
+      ((persistent_idle_count += 1))
     fi
   done < "$current_state_file"
 fi
 
 cp "$current_state_file" "$STATE_FILE"
-date --iso-8601=seconds > "$TIMESTAMP_FILE"
+current_check_timestamp="$(date --iso-8601=seconds)"
+printf '%s\n' "$current_check_timestamp" > "$TIMESTAMP_FILE"
 
-if (( ${#new_bad_state_lines[@]} == 0 && ${#persistent_idle_lines[@]} == 0 )); then
+if (( ${#new_bad_state_lines[@]} == 0 && persistent_idle_count == 0 )); then
   echo "No cluster watch alerts for partition '$PARTITION'."
   exit 0
 fi
@@ -169,14 +170,14 @@ if (( ${#new_bad_state_lines[@]} > 0 )); then
   message_sections+=("$(printf 'Nodes that entered watched unhealthy states since %s:\n%s' "$previous_check_label" "$(join_lines new_bad_state_lines)")")
 fi
 
-if (( ${#persistent_idle_lines[@]} > 0 )); then
-  message_sections+=("$(printf 'Nodes that remained idle across consecutive checks:\n%s' "$(join_lines persistent_idle_lines)")")
+if (( persistent_idle_count > 0 )); then
+  message_sections+=("$(printf 'Idle nodes over the last 15 minutes: %d' "$persistent_idle_count")")
 fi
 
 alert_message=$(printf 'Partition: %s\nHost: %s\nCurrent check: %s' \
   "$PARTITION" \
   "$(hostname)" \
-  "$(date --iso-8601=seconds)")
+  "$current_check_timestamp")
 
 for section in "${message_sections[@]}"; do
   alert_message+=$'\n\n'
