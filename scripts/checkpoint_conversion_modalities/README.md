@@ -100,6 +100,7 @@ Notes:
 
 - The service calls `run_schedule_hf_conversions_with_systemd.sh`, which sources `~/.bashrc` and defaults `SBATCH_BIN` to `/cm/local/apps/slurm/current/bin/sbatch`.
 - The wrapper also sets `SLURM_CONF` and `SLURMDBD_CONF` from common cluster paths when those variables are missing under `systemd --user`.
+- The batch script `convert_checkpoint_to_hf.sh` now performs the same Slurm bootstrap for `srun`, so submitted jobs do not depend on the compute node's default `PATH`. Override with `SRUN_BIN=/path/to/srun` if needed.
 - The shipped unit assumes the repo is at `$HOME/dev/SoofiTraining` and uses the example Modalities paths shown above. Edit `ExecStart=` in `checkpoint-conversion-modalities.service` if your paths differ.
 - If your cluster uses a different Slurm config location, export `SLURM_CONF` explicitly before enabling the timer.
 
@@ -127,3 +128,4 @@ systemctl --user reset-failed
   that reappear in later experiment subdirectories are converted only once.
 - In non-interactive environments like cron, set `SBATCH_BIN` explicitly if
   Slurm is not on the default `PATH`.
+- Likewise, set `SRUN_BIN` explicitly if compute nodes do not expose `srun` on the default `PATH` inside submitted jobs.
