@@ -65,6 +65,10 @@ def main() -> None:
     datasets = list(map(lambda x: x[:-4], glob(f"{datadir}/*.bin")))
     config.dataset.blend = [datasets, None]
 
+    # === Garbage collection === 
+    config.train.manual_gc = True
+    config.train.manual_gc_interval = 100
+
     # NOTE do we need a val split?
     config.train.eval_interval = 100
     config.train.eval_iters = 4
