@@ -11,6 +11,7 @@ This script snapshots `sinfo` node states for the `all` partition, compares them
 to the previous run, and sends Teams alerts when:
   - a node newly enters a watched bad state such as `drain`, `down`, or `drng`
   - nodes were `idle` on the previous check and are still `idle` now
+  - filesystem usage on `/data` reaches 99% or higher
 
 Environment variables:
   PARTITION         Slurm partition to inspect. Default: `all`
@@ -23,6 +24,10 @@ Environment variables:
                     Default: `<STATE_DIR>/last_check_timestamp.txt`
   WATCH_STATES_CSV  Comma-separated short Slurm states to treat as unhealthy.
                     Default: `drain,drain*,down,down*,drng`
+  DATA_MOUNT        Filesystem path to monitor for disk usage. Default: `/data`
+  DATA_USAGE_ALERT_PERCENT
+                    Alert threshold for filesystem usage percent.
+                    Default: `99`
   ALERT_SCRIPT      Path to the Teams alert helper.
                     Default: `<this_dir>/teams_alert.sh`
 
@@ -46,6 +51,8 @@ STATE_DIR="${STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/soofi-cluster-watc
 STATE_FILE="${STATE_FILE:-${STATE_DIR}/last_sinfo_states.tsv}"
 TIMESTAMP_FILE="${TIMESTAMP_FILE:-${STATE_DIR}/last_check_timestamp.txt}"
 WATCH_STATES_CSV="${WATCH_STATES_CSV:-drain,drain*,down,down*,drng}"
+DATA_MOUNT="${DATA_MOUNT:-/data}"
+DATA_USAGE_ALERT_PERCENT="${DATA_USAGE_ALERT_PERCENT:-99}"
 ALERT_SCRIPT="${ALERT_SCRIPT:-${SCRIPT_DIR}/teams_alert.sh}"
 
 if ! command -v "$SINFO_BIN" >/dev/null 2>&1; then
@@ -55,6 +62,11 @@ fi
 
 if [[ ! -x "$ALERT_SCRIPT" ]]; then
   echo "Error: alert script is not executable: $ALERT_SCRIPT" >&2
+  exit 1
+fi
+
+if [[ ! "$DATA_USAGE_ALERT_PERCENT" =~ ^[0-9]+$ ]]; then
+  echo "Error: DATA_USAGE_ALERT_PERCENT must be an integer: $DATA_USAGE_ALERT_PERCENT" >&2
   exit 1
 fi
 
@@ -138,6 +150,12 @@ join_lines() {
 
 new_bad_state_lines=()
 persistent_idle_count=0
+data_usage_percent="$(df -P "$DATA_MOUNT" | awk 'NR == 2 { gsub(/%/, "", $5); print $5 }')"
+
+if [[ -z "$data_usage_percent" || ! "$data_usage_percent" =~ ^[0-9]+$ ]]; then
+  echo "Error: failed to determine filesystem usage for: $DATA_MOUNT" >&2
+  exit 1
+fi
 
 if [[ "$had_previous_state" == true ]]; then
   while IFS=$'\t' read -r node current_state; do
@@ -159,7 +177,12 @@ cp "$current_state_file" "$STATE_FILE"
 current_check_timestamp="$(date --iso-8601=seconds)"
 printf '%s\n' "$current_check_timestamp" > "$TIMESTAMP_FILE"
 
-if (( ${#new_bad_state_lines[@]} == 0 && persistent_idle_count == 0 )); then
+data_usage_alert=false
+if (( data_usage_percent >= DATA_USAGE_ALERT_PERCENT )); then
+  data_usage_alert=true
+fi
+
+if (( ${#new_bad_state_lines[@]} == 0 && persistent_idle_count == 0 )) && [[ "$data_usage_alert" == false ]]; then
   echo "No cluster watch alerts for partition '$PARTITION'."
   exit 0
 fi
@@ -172,6 +195,10 @@ fi
 
 if (( persistent_idle_count > 0 )); then
   message_sections+=("$(printf 'Idle nodes over the last 15 minutes: %d' "$persistent_idle_count")")
+fi
+
+if [[ "$data_usage_alert" == true ]]; then
+  message_sections+=("$(printf 'Filesystem usage alert: %s is at %s%% (threshold: %s%%)' "$DATA_MOUNT" "$data_usage_percent" "$DATA_USAGE_ALERT_PERCENT")")
 fi
 
 alert_message=$(printf 'Partition: %s\nHost: %s\nCurrent check: %s' \
