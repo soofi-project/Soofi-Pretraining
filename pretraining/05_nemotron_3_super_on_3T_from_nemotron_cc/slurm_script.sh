@@ -7,7 +7,7 @@
 #SBATCH --job-name=megatron-bridge-train-nemotron-3-super
 #SBATCH --partition=all
 #SBATCH --qos=critical
-#SBATCH --nodes=32
+#SBATCH --nodes=64
 #SBATCH --ntasks-per-node=8
 ##SBATCH --cpus-per-task=27
 #SBATCH --gpus-per-node=8
@@ -15,7 +15,7 @@
 #SBATCH --output=logs/%x-%j.out.log
 #SBATCH --error=logs/%x-%j.err.log
 #SBATCH --exclusive
-##SBATCH --array=0-4
+##SBATCH --array=0-4%1
 
 set -Eeuxo pipefail
 echo "Script parameters: $@"

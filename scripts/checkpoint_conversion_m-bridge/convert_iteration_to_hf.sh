@@ -17,6 +17,44 @@ set -Eeuxo pipefail
 
 trap 'ITERATION="${ITERATION:-}" bash teams_alert.sh' ERR
 
+set_default_from_existing_file() {
+  local variable_name="$1"
+  shift
+  local candidate_path
+
+  if [[ -n "${!variable_name:-}" ]]; then
+    return 0
+  fi
+
+  for candidate_path in "$@"; do
+    if [[ -f "$candidate_path" ]]; then
+      export "$variable_name=$candidate_path"
+      return 0
+    fi
+  done
+
+  return 1
+}
+
+set_default_executable() {
+  local variable_name="$1"
+  shift
+  local candidate_path
+
+  if [[ -n "${!variable_name:-}" ]]; then
+    return 0
+  fi
+
+  for candidate_path in "$@"; do
+    if [[ -x "$candidate_path" ]]; then
+      export "$variable_name=$candidate_path"
+      return 0
+    fi
+  done
+
+  return 1
+}
+
 usage() {
   cat <<'USAGE'
 Usage:
@@ -31,6 +69,9 @@ Arguments:
 Environment variables:
   NEMO_CONTAINER_IMAGE   Container image used for conversion.
                          Default: /data/enroot/images/nemo-26.02.sqsh
+  SRUN_BIN               Path to the `srun` binary.
+                         Default: first existing path from common Slurm locations,
+                         otherwise `srun`
   HF_HOME_ON_HOST        Host path mounted into the container as /hf_home.
                          Default: /data/cache/hf_home
   HF_MODEL_ID            Default HF model id if not passed as the 4th argument.
@@ -69,6 +110,30 @@ if [[ ! "$ITERATION" =~ ^[0-9]+$ ]]; then
   echo "Error: iteration must be an integer, got: $ITERATION" >&2
   exit 1
 fi
+
+if [[ -f "$HOME/.bashrc" ]]; then
+  # shellcheck source=/dev/null
+  source "$HOME/.bashrc"
+fi
+
+set_default_executable \
+  SRUN_BIN \
+  /cm/local/apps/slurm/current/bin/srun \
+  /usr/bin/srun \
+  /usr/local/bin/srun || true
+SRUN_BIN="${SRUN_BIN:-srun}"
+
+set_default_from_existing_file \
+  SLURM_CONF \
+  /cm/shared/apps/slurm/etc/slurm/slurm.conf \
+  /cm/local/apps/slurm/var/etc/slurm.conf \
+  /etc/slurm/slurm.conf \
+  /etc/slurm-llnl/slurm.conf || true
+set_default_from_existing_file \
+  SLURMDBD_CONF \
+  /cm/shared/apps/slurm/etc/slurm/slurmdbd.conf \
+  /etc/slurm/slurmdbd.conf \
+  /etc/slurm-llnl/slurmdbd.conf || true
 
 HOST_SCRIPT_DIR="$PWD"
 CONTAINER_SCRIPT_DIR="/workspace/checkpoint_conversion_m-bridge"
@@ -132,9 +197,10 @@ echo "Input root:    $INPUT_PATH"
 echo "Output root:   $OUTPUT_PATH"
 echo "HF model id:   $HF_MODEL_ID_ARG"
 echo "Local ranks:   $TORCHRUN_NPROC_PER_NODE"
+echo "srun binary:   $SRUN_BIN"
 echo "Overrides:     TP=${TP_SIZE:-auto} PP=$PP_SIZE CP=$CP_SIZE EP=${EP_SIZE:-auto} ETP=${ETP_SIZE:-auto} SP=$SEQUENCE_PARALLEL"
 
-srun \
+"$SRUN_BIN" \
   --ntasks=1 \
   --container-image="$NEMO_CONTAINER_IMAGE" \
   --container-mounts="$(IFS=,; echo "${MOUNTS[*]}")" \

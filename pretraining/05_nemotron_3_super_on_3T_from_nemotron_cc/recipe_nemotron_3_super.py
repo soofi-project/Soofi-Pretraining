@@ -5,7 +5,9 @@ Nemotron-3 Super 100B Pretraining Recipe
 import os
 from glob import glob
 
-from megatron.bridge.recipes.nemotronh.nemotron_3_super import nemotron_3_super_pretrain_config
+from megatron.bridge.recipes.nemotronh.nemotron_3_super import (
+    nemotron_3_super_pretrain_config,
+)
 from megatron.bridge.training.config import (
     FaultToleranceConfig,
     InProcessRestartConfig,
@@ -28,7 +30,7 @@ def main() -> None:
         # tensor_model_parallel_size=4, # default 4
         # pipeline_model_parallel_size=1,
         # context_parallel_size=1, # default
-        enable_deepep=False,  # default True
+        # enable_deepep=False,  # default True
         # expert_tensor_parallelism=1, # default
         # expert_model_parallelism=8, # default 8
     )
@@ -37,7 +39,7 @@ def main() -> None:
     validate_flex_dispatcher_backend(config.model)
 
     # TODO set to reasonable value on B200
-    config.train.micro_batch_size = 4
+    config.train.micro_batch_size = 1
 
     config.train.global_batch_size = 3072
     # With config.model.seq_length=8192;
@@ -74,7 +76,7 @@ def main() -> None:
         timing_log_level=0,
         tensorboard_dir=f"{experiment_dir}/logs/tensorboard",
         wandb_entity="soofi-exchange",
-        wandb_project="pretrain-nemotron-3-super",
+        wandb_project="pretrain-nemotron-3-super-on-3T",
         wandb_exp_name=f"{os.getenv("SLURM_JOB_ID", "0")}_pretrain-on-3T",
         wandb_save_dir=f"{experiment_dir}/logs",
     )
@@ -125,7 +127,7 @@ def main() -> None:
     #     enable_logging=True,
     # )
 
-    # Store training configuration 
+    # Store training configuration
     rank = int(os.environ.get("RANK", "0"))
     if rank == 0:
         config.to_yaml(f"{experiment_dir}/config.yaml")

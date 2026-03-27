@@ -32,8 +32,8 @@ def main() -> None:
         # expert_tensor_parallelism=1, # default
         # expert_model_parallelism=8, # default 8
     )
-    apply_flex_dispatcher_backend(config.model, "hybridep")
-    validate_flex_dispatcher_backend(config.model)
+    # apply_flex_dispatcher_backend(config.model, "hybridep")
+    # validate_flex_dispatcher_backend(config.model)
 
     config.dist.distributed_timeout_minutes = 40
 
@@ -42,7 +42,7 @@ def main() -> None:
     config.model.tensor_model_parallel_size = 1
     config.train.micro_batch_size = 2
     config.model.sequence_parallel = False
-    
+
     config.train.global_batch_size = 3072
     # With config.model.seq_length=8192;
     # 8192 * 3072 = 25_165_824 tokens/step
@@ -53,7 +53,7 @@ def main() -> None:
     config.train.eval_interval = 1000
     config.train.eval_iters = 4
 
-    # NOTE for debugging, run evaluation only 
+    # NOTE for debugging, run evaluation only
     # config.train.skip_train = True
     # config.train.eval_iters = 4   # or whatever small fixed number you want
     # config.train.eval_interval = 1
@@ -105,7 +105,7 @@ def main() -> None:
     config.checkpoint.dist_ckpt_optim_fully_reshardable = False
     # config.checkpoint.load_rng = False
 
-    # === Garbage collection === 
+    # === Garbage collection ===
     config.train.manual_gc = True
     config.train.manual_gc_interval = 101
 

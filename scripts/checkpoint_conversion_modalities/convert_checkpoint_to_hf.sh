@@ -18,6 +18,44 @@ set -Eeuo pipefail
 SCRIPT_DIR="$PWD"
 trap 'bash "${SCRIPT_DIR}/teams_alert.sh"' ERR
 
+set_default_from_existing_file() {
+  local variable_name="$1"
+  shift
+  local candidate_path
+
+  if [[ -n "${!variable_name:-}" ]]; then
+    return 0
+  fi
+
+  for candidate_path in "$@"; do
+    if [[ -f "$candidate_path" ]]; then
+      export "$variable_name=$candidate_path"
+      return 0
+    fi
+  done
+
+  return 1
+}
+
+set_default_executable() {
+  local variable_name="$1"
+  shift
+  local candidate_path
+
+  if [[ -n "${!variable_name:-}" ]]; then
+    return 0
+  fi
+
+  for candidate_path in "$@"; do
+    if [[ -x "$candidate_path" ]]; then
+      export "$variable_name=$candidate_path"
+      return 0
+    fi
+  done
+
+  return 1
+}
+
 is_parent_or_same_path() {
   local parent_path="$1"
   local child_path="$2"
@@ -55,6 +93,9 @@ Environment variables:
                               Default: /data/enroot/images/nemo-custom+modalities.sqsh
   MODALITIES_SOURCE_ON_HOST   Host path mounted into the container as /opt/modalities.
                               Default: /data/cache/modalities_mounts/modalities_for_checkpoint_conversion
+  SRUN_BIN                    Path to the `srun` binary.
+                              Default: first existing path from common Slurm locations,
+                              otherwise `srun`
   HF_HOME_ON_HOST             Host path mounted into the container as /hf_home.
                               Default: /data/cache/hf_home
   USER_HOME_ON_HOST           Host path mounted into the container as the container home.
@@ -91,6 +132,30 @@ if [[ -n "$CONFIG_PATH_ARG" ]]; then
     exit 1
   fi
 fi
+
+if [[ -f "$HOME/.bashrc" ]]; then
+  # shellcheck source=/dev/null
+  source "$HOME/.bashrc"
+fi
+
+set_default_executable \
+  SRUN_BIN \
+  /cm/local/apps/slurm/current/bin/srun \
+  /usr/bin/srun \
+  /usr/local/bin/srun || true
+SRUN_BIN="${SRUN_BIN:-srun}"
+
+set_default_from_existing_file \
+  SLURM_CONF \
+  /cm/shared/apps/slurm/etc/slurm/slurm.conf \
+  /cm/local/apps/slurm/var/etc/slurm.conf \
+  /etc/slurm/slurm.conf \
+  /etc/slurm-llnl/slurm.conf || true
+set_default_from_existing_file \
+  SLURMDBD_CONF \
+  /cm/shared/apps/slurm/etc/slurm/slurmdbd.conf \
+  /etc/slurm/slurmdbd.conf \
+  /etc/slurm-llnl/slurmdbd.conf || true
 
 HOST_SCRIPT_DIR="$SCRIPT_DIR"
 CONTAINER_SCRIPT_DIR="/workspace/checkpoint_conversion_modalities"
@@ -173,8 +238,9 @@ echo "Output root:      $OUTPUT_ROOT"
 echo "Config path:      ${CONFIG_PATH_ARG:-auto}"
 echo "Test runs:        $NUM_TESTRUNS"
 echo "Devices:          modalities_cuda_index=$DEVICE_ID_MODALITIES hf=$DEVICE_HF"
+echo "srun binary:      $SRUN_BIN"
 
-srun \
+"$SRUN_BIN" \
   --ntasks=1 \
   --container-image="$MODALITIES_CONTAINER_IMAGE" \
   --container-mounts="$(IFS=,; echo "${MOUNTS[*]}")" \

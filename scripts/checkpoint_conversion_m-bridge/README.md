@@ -95,6 +95,7 @@ Notes:
 
 - The service calls `run_schedule_hf_conversions_with_systemd.sh`, which sources `~/.bashrc` and defaults `SBATCH_BIN` to `/cm/local/apps/slurm/current/bin/sbatch`.
 - The wrapper also sets `SLURM_CONF` and `SLURMDBD_CONF` from common cluster paths when those variables are missing under `systemd --user`.
+- The batch script `convert_iteration_to_hf.sh` now performs the same Slurm bootstrap for `srun`, so the submitted job does not depend on the compute node's default `PATH`. Override with `SRUN_BIN=/path/to/srun` if needed.
 - The shipped unit assumes the repo is at `$HOME/dev/SoofiTraining` and uses the current M-Bridge conversion paths shown above. Edit `ExecStart=` in `checkpoint-conversion-m-bridge.service` if your paths differ.
 - To add divisor filtering under `systemd --user`, set `Environment=ITERATION_DIVISOR=...` in a user override or directly in the service file.
 - If your cluster uses a different Slurm config location, export `SLURM_CONF` explicitly before enabling the timer.
