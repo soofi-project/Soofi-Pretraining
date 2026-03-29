@@ -7,7 +7,7 @@
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=16
 #SBATCH --gpus-per-node=1
-#SBATCH --mem=200GB
+#SBATCH --mem=40G
 ##SBATCH --exclusive
 #SBATCH --time=04:00:00
 #SBATCH --output=/data/results/hf_exports/logs/%x-%j.out.log

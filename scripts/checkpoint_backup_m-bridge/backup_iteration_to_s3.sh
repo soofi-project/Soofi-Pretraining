@@ -8,7 +8,7 @@
 #SBATCH --cpus-per-task=12
 #SBATCH --gpus-per-node=0
 #SBATCH --mem=32G
-#SBATCH --time=24:00:00
+#SBATCH --time=04:00:00
 #SBATCH --output=/data/results/backup_logs/%x-%j.out.log
 
 set -Eeuxo pipefail
