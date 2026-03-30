@@ -1,0 +1,10 @@
+[Unit]
+Description=Run Modalities checkpoint backup scheduler every 2 hours
+
+[Timer]
+OnCalendar=*-*-* 00/2:00:00
+Persistent=true
+Unit=checkpoint-backup-modalities.service
+
+[Install]
+WantedBy=timers.target
