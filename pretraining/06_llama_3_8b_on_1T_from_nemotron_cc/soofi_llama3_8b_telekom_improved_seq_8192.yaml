@@ -216,7 +216,7 @@ test_dataset:
   component_key: dataset
   variant_key: packed_mem_map_dataset_continuous
   config:
-    raw_data_path: /data/otc-prod-bucket/preprocessing/preprocessed/Nemotron-CC/tokenized/validation/modalities/50k/50k_samples_validation_split__last_samples_from_nemotron_cc_chunk_99.pbin
+    raw_data_path: /data/otc-prod-bucket/preprocessing/preprocessed/Nemotron-CC/tokenized/validation/modalities/100k/100k_samples_validation_split__last_samples_from_nemotron_cc_chunk_99.pbin
     sequence_length: ${settings.step_profile.sequence_length}
     sample_key:  ${settings.referencing_keys.sample_key}
 
