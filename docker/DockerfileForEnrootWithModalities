@@ -1,5 +1,5 @@
 # 1. Build the Docker image
-#   docker build --rm -t nemo-custom:modalities -f DockerfileForEnrootWithModalities .
+#   docker build --rm --no-cache -t nemo-custom:modalities -f DockerfileForEnrootWithModalities .
 # 2. Import into enroot
 #   enroot import dockerd://nemo-custom:modalities
 #   enroot import -o /data/enroot/images/nemo-custom+modalities.sqsh dockerd://nemo-custom:modalities
