@@ -18,8 +18,8 @@ settings:
     # batch size is 2^23 = 8M tokens
     # we updated the value to 12500 to have some round numbers in the eval plots later
     training_log_interval_in_steps: 1
-    checkpointing_interval_in_steps: 1250  # TODO: telekom 12500
-    evaluation_interval_in_steps: 1250     # TODO: telekom 12500
+    checkpointing_interval_in_steps: 5000
+    evaluation_interval_in_steps: 500
   consistency_enforcement:
     enforce_tokens_per_step_consistency: true
     enforce_last_step_logged: false
@@ -230,7 +230,48 @@ train_dataloader:
       instance_key: collate_fn
       pass_type: BY_REFERENCE
 
-eval_dataloaders: [] # TODO Add eval dataloader configs
+test_dataset:
+  component_key: dataset
+  variant_key: packed_mem_map_dataset_continuous
+  config:
+    raw_data_path: /data/otc-prod-bucket/preprocessing/preprocessed/Nemotron-CC/tokenized/validation/modalities/50k/50k_samples_validation_split__last_samples_from_nemotron_cc_chunk_99.pbin
+    sequence_length: ${settings.step_profile.sequence_length}
+    sample_key:  ${settings.referencing_keys.sample_key}
+
+test_dataloader:
+  component_key: data_loader
+  variant_key: default
+  config:
+    num_workers: 4
+    pin_memory: true
+    dataloader_tag: test
+    dataset:
+      instance_key: test_dataset
+      pass_type: BY_REFERENCE
+    batch_sampler:
+      component_key: batch_sampler
+      variant_key: default
+      config:
+        batch_size: ${settings.step_profile.local_train_micro_batch_size}
+        drop_last: true
+        sampler:
+          component_key: sampler
+          variant_key: distributed_sampler
+          config:
+            rank: ${settings.cuda_env.global_rank}
+            num_replicas: ${settings.cuda_env.world_size}
+            shuffle: false
+            drop_last: true
+            dataset:
+              instance_key: test_dataset
+              pass_type: BY_REFERENCE
+    collate_fn:
+      instance_key: collate_fn
+      pass_type: BY_REFERENCE
+
+eval_dataloaders:
+  - instance_key: test_dataloader
+    pass_type: BY_REFERENCE
 
 checkpoint_saving:
   component_key: checkpoint_saving
@@ -445,7 +486,7 @@ evaluation_subscriber:
   config:
     global_rank: ${settings.cuda_env.global_rank}
     project: soofi_modalities_8B_on_1T_from_nemotron_cc
-    mode: OFFLINE
+    mode: ONLINE
     experiment_id: ${settings.experiment_id}
     directory: ${settings.paths.experiment_folder_path}/wandb
     config_file_path: ${settings.config_file_path}
