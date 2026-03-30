@@ -15,7 +15,8 @@
 #SBATCH --output=/data/results/logs/%x-%j.out.log
 ##SBATCH --error=/data/results/logs/%x-%j.err.log
 #SBATCH --exclusive
-#SBATCH --array=0-9%1
+#SBATCH --array=0-4%1
+#SBATCH --nodelist=dgx-3nc-04-24,dgx-3nd-02-[04,14,24,34],dgx-3nd-03-[04,14,24,34],dgx-3nd-04-[04,14,24,34],dgx-3nd-05-[04,14,24,34],dgx-3nd-06-[04,14,24,34],dgx-3nd-07-[04,14,24,34],dgx-3nd-08-[04,14,24,34],dgx-3nd-09-[04,14,24,34],dgx-3nd-14-[04,14,24,34],dgx-3nd-15-[04,14,24,34],dgx-3nd-16-[04,14,24,34],dgx-3nd-17-[14,24,34],dgx-3nd-18-[04,14,24,34],dgx-3nd-19-[04,14,24,34],dgx-3nd-20-[04,14,24,34],dgx-3nd-21-[04,14,24,34]
 
 set -Eeuxo pipefail
 echo "Script parameters: $@"
