@@ -13,6 +13,9 @@ to the previous run, and sends Teams alerts when:
   - nodes were `idle` on the previous check and are still `idle` now
   - filesystem usage on `/data` reaches 99% or higher
 
+Nodes listed in `IGNORE_NODELIST` are excluded from all checks, state tracking,
+and alerts.
+
 Environment variables:
   PARTITION         Slurm partition to inspect. Default: `all`
   SINFO_BIN         Path to the `sinfo` binary. Default: `sinfo`
@@ -24,6 +27,8 @@ Environment variables:
                     Default: `<STATE_DIR>/last_check_timestamp.txt`
   WATCH_STATES_CSV  Comma-separated short Slurm states to treat as unhealthy.
                     Default: `drain,drain*,down,down*,drng`
+  IGNORE_NODELIST   Slurm-style nodelist of nodes to ignore entirely.
+                    Default: the configured DGX ignore list in this script
   DATA_MOUNT        Filesystem path to monitor for disk usage. Default: `/data`
   DATA_USAGE_ALERT_PERCENT
                     Alert threshold for filesystem usage percent.
@@ -51,6 +56,8 @@ STATE_DIR="${STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/soofi-cluster-watc
 STATE_FILE="${STATE_FILE:-${STATE_DIR}/last_sinfo_states.tsv}"
 TIMESTAMP_FILE="${TIMESTAMP_FILE:-${STATE_DIR}/last_check_timestamp.txt}"
 WATCH_STATES_CSV="${WATCH_STATES_CSV:-drain,drain*,down,down*,drng}"
+IGNORE_NODELIST_DEFAULT='dgx-3nb-02-[04,14,24,34],dgx-3nb-03-[04,14,24,34],dgx-3nb-04-[04,14,24,34],dgx-3nb-05-[04,14,24],dgx-3nb-06-[04,14,24,34],dgx-3nb-07-[04,14,24,34],dgx-3nb-08-[04,14,24,34],dgx-3nb-09-[04,14,24,34],dgx-3nb-14-[04,14,24,34],dgx-3nb-15-[04,14,24,34],dgx-3nb-16-[04,14,24,34],dgx-3nb-17-[04,14,24,34],dgx-3nb-18-[04,14,24,34],dgx-3nb-19-[04,14,24,34],dgx-3nb-20-[04,14,24,34],dgx-3nb-21-[04,14,24,34],dgx-3nd-17-04'
+IGNORE_NODELIST="${IGNORE_NODELIST:-$IGNORE_NODELIST_DEFAULT}"
 DATA_MOUNT="${DATA_MOUNT:-/data}"
 DATA_USAGE_ALERT_PERCENT="${DATA_USAGE_ALERT_PERCENT:-99}"
 ALERT_SCRIPT="${ALERT_SCRIPT:-${SCRIPT_DIR}/teams_alert.sh}"
@@ -72,6 +79,145 @@ fi
 
 mkdir -p "$STATE_DIR"
 
+trim_whitespace() {
+  local value="$1"
+  value="${value#"${value%%[![:space:]]*}"}"
+  value="${value%"${value##*[![:space:]]}"}"
+  printf '%s\n' "$value"
+}
+
+split_nodelist_entries() {
+  local input="$1"
+  local -n entries_ref=$2
+  local char=""
+  local current=""
+  local depth=0
+  local index
+
+  entries_ref=()
+
+  for (( index = 0; index < ${#input}; index += 1 )); do
+    char="${input:index:1}"
+
+    case "$char" in
+      '[')
+        depth=$((depth + 1))
+        current+="$char"
+        ;;
+      ']')
+        if (( depth > 0 )); then
+          depth=$((depth - 1))
+        fi
+        current+="$char"
+        ;;
+      ',')
+        if (( depth == 0 )); then
+          current="$(trim_whitespace "$current")"
+          if [[ -n "$current" ]]; then
+            entries_ref+=("$current")
+          fi
+          current=""
+        else
+          current+="$char"
+        fi
+        ;;
+      *)
+        current+="$char"
+        ;;
+    esac
+  done
+
+  current="$(trim_whitespace "$current")"
+  if [[ -n "$current" ]]; then
+    entries_ref+=("$current")
+  fi
+}
+
+append_range_values() {
+  local spec="$1"
+  local -n values_ref=$2
+  local start=""
+  local end=""
+  local width=0
+  local value
+
+  if [[ "$spec" =~ ^([0-9]+)-([0-9]+)$ ]]; then
+    start="${BASH_REMATCH[1]}"
+    end="${BASH_REMATCH[2]}"
+    width=${#start}
+    if (( ${#end} > width )); then
+      width=${#end}
+    fi
+
+    if (( 10#$start <= 10#$end )); then
+      for (( value = 10#$start; value <= 10#$end; value += 1 )); do
+        printf -v value '%0*d' "$width" "$value"
+        values_ref+=("$value")
+      done
+    else
+      for (( value = 10#$start; value >= 10#$end; value -= 1 )); do
+        printf -v value '%0*d' "$width" "$value"
+        values_ref+=("$value")
+      done
+    fi
+    return
+  fi
+
+  values_ref+=("$spec")
+}
+
+expand_node_expression() {
+  local expression="$1"
+  local output_array_name="$2"
+  local -n output_array_ref="$output_array_name"
+  local prefix=""
+  local bracket_and_rest=""
+  local range_spec=""
+  local suffix=""
+  local range_parts=()
+  local range_part=""
+  local expanded_parts=()
+  local expanded_part=""
+
+  if [[ "$expression" != *'['* ]]; then
+    output_array_ref+=("$expression")
+    return
+  fi
+
+  prefix="${expression%%[*}"
+  bracket_and_rest="${expression#*[}"
+  range_spec="${bracket_and_rest%%]*}"
+  suffix="${bracket_and_rest#*]}"
+
+  IFS=',' read -r -a range_parts <<< "$range_spec"
+  for range_part in "${range_parts[@]}"; do
+    range_part="$(trim_whitespace "$range_part")"
+    [[ -n "$range_part" ]] || continue
+
+    expanded_parts=()
+    append_range_values "$range_part" expanded_parts
+
+    for expanded_part in "${expanded_parts[@]}"; do
+      expand_node_expression "${prefix}${expanded_part}${suffix}" "$output_array_name"
+    done
+  done
+}
+
+declare -A ignored_nodes=()
+if [[ -n "$IGNORE_NODELIST" ]]; then
+  ignore_entries=()
+  split_nodelist_entries "$IGNORE_NODELIST" ignore_entries
+
+  for ignore_entry in "${ignore_entries[@]}"; do
+    expanded_ignored_nodes=()
+    expand_node_expression "$ignore_entry" expanded_ignored_nodes
+
+    for ignored_node in "${expanded_ignored_nodes[@]}"; do
+      ignored_nodes["$ignored_node"]=1
+    done
+  done
+fi
+
 current_state_file="$(mktemp)"
 cleanup() {
   rm -f "$current_state_file"
@@ -92,8 +238,21 @@ declare -A previous_states=()
 
 while IFS=$'\t' read -r node state; do
   [[ -n "$node" ]] || continue
+  if [[ -n "${ignored_nodes[$node]:-}" ]]; then
+    continue
+  fi
   current_states["$node"]="$state"
 done < "$current_state_file"
+
+printf '' > "$current_state_file"
+for node in "${!current_states[@]}"; do
+  printf '%s\t%s\n' "$node" "${current_states[$node]}"
+done | sort -u > "$current_state_file"
+
+if [[ ! -s "$current_state_file" ]]; then
+  echo "Error: all node states were filtered out by IGNORE_NODELIST for partition: $PARTITION" >&2
+  exit 1
+fi
 
 previous_check_label="previous check"
 if [[ -f "$TIMESTAMP_FILE" ]]; then
@@ -105,18 +264,14 @@ if [[ -f "$STATE_FILE" ]]; then
   had_previous_state=true
   while IFS=$'\t' read -r node state; do
     [[ -n "$node" ]] || continue
+    if [[ -n "${ignored_nodes[$node]:-}" ]]; then
+      continue
+    fi
     previous_states["$node"]="$state"
   done < "$STATE_FILE"
 fi
 
 IFS=',' read -r -a watched_state_patterns <<< "$WATCH_STATES_CSV"
-
-trim_whitespace() {
-  local value="$1"
-  value="${value#"${value%%[![:space:]]*}"}"
-  value="${value%"${value##*[![:space:]]}"}"
-  printf '%s\n' "$value"
-}
 
 matches_watched_state() {
   local state="$1"
