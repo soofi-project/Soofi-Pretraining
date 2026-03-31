@@ -14,6 +14,7 @@ from megatron.bridge.training.config import (
     LoggerConfig,
     NVRxStragglerDetectionConfig,
     StragglerDetectionConfig,
+    CommOverlapConfig,
 )
 from megatron.bridge.training.flex_dispatcher_backend import (
     apply_flex_dispatcher_backend,
@@ -21,32 +22,19 @@ from megatron.bridge.training.flex_dispatcher_backend import (
 )
 from megatron.bridge.training.gpt_step import forward_step
 from megatron.bridge.training.pretrain import pretrain
+from megatron.bridge.training.mixed_precision import (
+    nemotron_3_super_bf16_with_nvfp4_mixed,
+)
 
 
 def main() -> None:
     experiment_dir = "/results"
 
-    config = nemotron_3_super_pretrain_config(
-        # tensor_model_parallel_size=4, # default 4
-        # pipeline_model_parallel_size=1,
-        # context_parallel_size=1, # default
-        # enable_deepep=False,  # default True
-        # expert_tensor_parallelism=1, # default
-        # expert_model_parallelism=8, # default 8
-    )
-    # TODO test if hybridep works
-    apply_flex_dispatcher_backend(config.model, "hybridep")
-    validate_flex_dispatcher_backend(config.model)
+    config = nemotron_3_super_pretrain_config()
 
     config.dist.distributed_timeout_minutes = 40
 
-    config.model.cuda_graph_impl = "transformer_engine"
-    config.model.cuda_graph_scope = ["attn", "mamba", "moe_router", "moe_preprocess"]
-
-    config.model.tensor_model_parallel_size = 1
-    config.model.pipeline_model_parallel_size = 4
-    config.model.expert_model_parallel_size = 8
-
+    # === Training ===
     # TODO set to reasonable value on B200
     config.train.micro_batch_size = 1
 
@@ -60,6 +48,45 @@ def main() -> None:
     config.train.eval_interval = 1000
     config.train.eval_iters = 4
 
+    # === Parallelism ===
+    # TP=1, PP=4, EP=8; VPP disabled (currently unsupported for SSM/Mamba)
+    config.model.tensor_model_parallel_size = 1
+    config.model.sequence_parallel = False
+    config.model.virtual_pipeline_model_parallel_size = None
+    config.model.pipeline_model_parallel_size = 2
+    config.model.expert_model_parallel_size = 8
+
+    # === MoE Communication ===
+    # Flex dispatcher with HybridEP backend for efficient All-to-All on H100/B200
+    apply_flex_dispatcher_backend(config.model, "hybridep")
+    validate_flex_dispatcher_backend(config.model)
+
+    # === Precision ===
+    # Nemotron Super BF16 with NVFP4 + Gradient Reduction in BF16
+    config.mixed_precision = nemotron_3_super_bf16_with_nvfp4_mixed()
+    config.mixed_precision.grad_reduce_in_fp32 = False
+    config.ddp.grad_reduce_in_fp32 = False
+    config.optimizer.use_precision_aware_optimizer = (
+        True  # TE precision-aware optimizer states
+    )
+
+    # === Compute Optimizations ===
+    # CUDA graphs for attention, Mamba, and MoE router/preprocessing stages
+    # config.model.cuda_graph_impl = "transformer_engine"
+    # config.model.cuda_graph_scope = ["attn", "mamba", "moe_router", "moe_preprocess"]
+    config.model.moe_router_fusion = True  # fused router kernel
+    config.model.apply_rope_fusion = True  # fused RoPE kernel
+    config.model.cross_entropy_fusion_impl = "te"  # TE fused cross-entropy
+    config.comm_overlap = CommOverlapConfig(
+        tp_comm_overlap=False,
+        overlap_param_gather_with_optimizer_step=False,  # requires VPP when True
+    )
+
+    # === DDP ===
+    # Disable runtime gradient health checks for throughput TODO: do we want that?
+    config.ddp.check_for_nan_in_grad = False
+    config.ddp.check_for_large_grads = False
+
     # === LR Schedule ===
     # https://research.nvidia.com/labs/nemotron/files/NVIDIA-Nemotron-3-Super-Technical-Report.pdf
     # Trained on 25T tokens.
@@ -72,32 +99,17 @@ def main() -> None:
     # 0.2 * 119_209 = 23,841.8 → 23,841
     config.scheduler.lr_wsd_decay_iters = 23_841
 
-    # === Logging ===
-    config.logger = LoggerConfig(
-        log_interval=10,
-        log_progress=True,
-        log_throughput=True,
-        log_throughput_to_tensorboard=True,
-        log_params_norm=True,
-        log_world_size_to_tensorboard=True,
-        log_runtime_to_tensorboard=True,
-        log_validation_ppl_to_tensorboard=True,
-        timing_log_level=0,
-        tensorboard_dir=f"{experiment_dir}/logs/tensorboard",
-        wandb_entity="soofi-exchange",
-        wandb_project="pretrain-nemotron-3-super-on-3T",
-        wandb_exp_name=f"{os.getenv("SLURM_JOB_ID", "0")}_pretrain-on-3T",
-        wandb_save_dir=f"{experiment_dir}/logs",
-    )
-
     # === Checkpointing ===
     checkpoint_dir = f"{experiment_dir}/checkpoints"
     config.checkpoint.save = checkpoint_dir
     config.checkpoint.load = checkpoint_dir
     config.checkpoint.save_interval = 500
+    config.checkpoint.async_save = False
 
-    # === Garbage collection ===
+    # === Memory ===
+    # Manual GC avoids Python GC jitter; interval > train_iters effectively disables mid-run GC
     config.train.manual_gc = True
+    config.train.manual_gc_eval = 101
     config.train.manual_gc_interval = 101
 
     # === Dataset ===
@@ -109,6 +121,24 @@ def main() -> None:
 
     dataset_cache_path = "/cache/dataset_indices"
     config.dataset.path_to_cache = dataset_cache_path
+
+    # === Logging ===
+    config.logger = LoggerConfig(
+        log_interval=10,
+        log_progress=True,
+        log_throughput=True,
+        log_throughput_to_tensorboard=True,
+        log_params_norm=True,
+        log_world_size_to_tensorboard=True,
+        log_runtime_to_tensorboard=True,
+        log_validation_ppl_to_tensorboard=True,
+        timing_log_level=2,
+        tensorboard_dir=f"{experiment_dir}/logs/tensorboard",
+        wandb_entity="soofi-exchange",
+        wandb_project="pretrain-nemotron-3-super-on-3T",
+        wandb_exp_name=f"{os.getenv("SLURM_JOB_ID", "0")}_pretrain-on-3T",
+        wandb_save_dir=f"{experiment_dir}/logs",
+    )
 
     # TODO test additional optimization flags
     # config.model.moe_router_force_load_balancing = True

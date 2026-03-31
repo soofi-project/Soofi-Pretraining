@@ -4,7 +4,7 @@
 # Run Megatron Bridge Training of Nemotron 3 super architecture
 # ============================================================================
 
-#SBATCH --job-name=megatron-bridge-train-nemotron-3-super
+#SBATCH --job-name=super-training
 #SBATCH --partition=all
 #SBATCH --qos=critical
 #SBATCH --nodes=64
@@ -58,13 +58,13 @@ export SLURM_CPU_BIND="none"
 RUN_SCRIPT="recipe_nemotron_3_super.py"
 RESULTS_DIR_ON_HOST=/data/results/nemotron-3-super_on_3t_tokens
 HF_HOME_ON_HOST=/data/cache/hf_home
-DATA_DIR_ON_HOST=/data/otc-prod-bucket/preprocessing/preprocessed/Nemotron-CC/tokenized/megatron
-DATA_CACHE_ON_HOST=/data/cache/dataset_indices
+DATA_DIR_ON_HOST=/data/pretraining/20T_ende/megatron
+DATA_CACHE_ON_HOST=/data/cache/dataset_indices/nemotron-3-nano_on_20T
 ROOT_HOME_ON_HOST=/data/cache/root_homes_for_containers/01
 USER_HOME_ON_HOST=/data/cache/user_homes_for_containers/$USER/m-bridge_trainings
 
 NEMO_CONTAINER_IMAGE="/data/enroot/images/nemo-26.02.nemotron_3_super.sqsh"
-NCCL_CONTAINER_IMAGE="/data/enroot/images/hpc-benchmarks-25.09.sqsh"
+NCCL_CONTAINER_IMAGE="/data/enroot/images/hpc-benchmarks-26.02.sqsh"
 
 # --- Feature Toggles ---
 ENABLE_NCCL_TESTS=true        # Set to false to skip NCCL performance tests
@@ -135,7 +135,7 @@ export NUM_OF_HYBRID_EP_RANKS_PER_NVLINK_DOMAIN=8
 
 if [ "$ENABLE_NCCL_TESTS" = true ]; then
     echo "=========================================="
-    echo "Starting NCCL Tests (Pyxis)"
+    echo "Starting NCCL Tests"
     echo "=========================================="
 
     # TEST_NAME="all_reduce_perf"
