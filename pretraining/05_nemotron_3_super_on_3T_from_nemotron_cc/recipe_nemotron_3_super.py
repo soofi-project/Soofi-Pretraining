@@ -38,6 +38,15 @@ def main() -> None:
     apply_flex_dispatcher_backend(config.model, "hybridep")
     validate_flex_dispatcher_backend(config.model)
 
+    config.dist.distributed_timeout_minutes = 40
+
+    config.model.cuda_graph_impl = "transformer_engine"
+    config.model.cuda_graph_scope = ["attn", "mamba", "moe_router", "moe_preprocess"]
+
+    config.model.tensor_model_parallel_size = 1
+    config.model.pipeline_model_parallel_size = 4
+    config.model.expert_model_parallel_size = 8
+
     # TODO set to reasonable value on B200
     config.train.micro_batch_size = 1
 
@@ -87,12 +96,19 @@ def main() -> None:
     config.checkpoint.load = checkpoint_dir
     config.checkpoint.save_interval = 500
 
+    # === Garbage collection ===
+    config.train.manual_gc = True
+    config.train.manual_gc_interval = 101
+
     # === Dataset ===
-    datadir = "/data/otc-prod-bucket/preprocessing/preprocessed/Nemotron-CC/tokenized/megatron"
-    datasets = list(map(lambda x: x[:-4], glob(f"{datadir}/*.bin")))
+    datadir = "/data/pretraining/20T_ende/megatron"
+    datasets = sorted(list(map(lambda x: x[:-4], glob(f"{datadir}/*.bin"))))[:20]
     config.dataset.blend = [datasets, None]
-    # Test for a bit more than 100M tokens which is about 0.003333% of 3T tokens
-    config.dataset.split = "99.996,0.004,0"
+    # Test for a bit more than 100M tokens which is about 0.0005% of 20T tokens
+    config.dataset.split = "99.9995,0.0005,0"
+
+    dataset_cache_path = "/cache/dataset_indices"
+    config.dataset.path_to_cache = dataset_cache_path
 
     # TODO test additional optimization flags
     # config.model.moe_router_force_load_balancing = True
