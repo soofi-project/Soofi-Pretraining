@@ -19,7 +19,7 @@ settings:
     # we updated the value to 12500 to have some round numbers in the eval plots later
     training_log_interval_in_steps: 1
     checkpointing_interval_in_steps: 5000
-    evaluation_interval_in_steps: 500
+    evaluation_interval_in_steps: 1000
   consistency_enforcement:
     enforce_tokens_per_step_consistency: true
     enforce_last_step_logged: false
@@ -194,6 +194,54 @@ train_dataset:
       variant_key: packed_mem_map_dataset_continuous
       config:
         raw_data_path: /data/otc-prod-bucket/preprocessing/preprocessed/Nemotron-CC/tokenized/modalities/chunk_18.pbin
+        sequence_length: ${settings.step_profile.sequence_length}
+        sample_key: ${settings.referencing_keys.sample_key}
+    - component_key: dataset
+      variant_key: packed_mem_map_dataset_continuous
+      config:
+        raw_data_path: /data/otc-prod-bucket/preprocessing/preprocessed/Nemotron-CC/tokenized/modalities/chunk_19.pbin
+        sequence_length: ${settings.step_profile.sequence_length}
+        sample_key: ${settings.referencing_keys.sample_key}
+    - component_key: dataset
+      variant_key: packed_mem_map_dataset_continuous
+      config:
+        raw_data_path: /data/otc-prod-bucket/preprocessing/preprocessed/Nemotron-CC/tokenized/modalities/chunk_20.pbin
+        sequence_length: ${settings.step_profile.sequence_length}
+        sample_key: ${settings.referencing_keys.sample_key}
+    - component_key: dataset
+      variant_key: packed_mem_map_dataset_continuous
+      config:
+        raw_data_path: /data/otc-prod-bucket/preprocessing/preprocessed/Nemotron-CC/tokenized/modalities/chunk_21.pbin
+        sequence_length: ${settings.step_profile.sequence_length}
+        sample_key: ${settings.referencing_keys.sample_key}
+    - component_key: dataset
+      variant_key: packed_mem_map_dataset_continuous
+      config:
+        raw_data_path: /data/otc-prod-bucket/preprocessing/preprocessed/Nemotron-CC/tokenized/modalities/chunk_22.pbin
+        sequence_length: ${settings.step_profile.sequence_length}
+        sample_key: ${settings.referencing_keys.sample_key}
+    - component_key: dataset
+      variant_key: packed_mem_map_dataset_continuous
+      config:
+        raw_data_path: /data/otc-prod-bucket/preprocessing/preprocessed/Nemotron-CC/tokenized/modalities/chunk_23.pbin
+        sequence_length: ${settings.step_profile.sequence_length}
+        sample_key: ${settings.referencing_keys.sample_key}
+    - component_key: dataset
+      variant_key: packed_mem_map_dataset_continuous
+      config:
+        raw_data_path: /data/otc-prod-bucket/preprocessing/preprocessed/Nemotron-CC/tokenized/modalities/chunk_24.pbin
+        sequence_length: ${settings.step_profile.sequence_length}
+        sample_key: ${settings.referencing_keys.sample_key}
+    - component_key: dataset
+      variant_key: packed_mem_map_dataset_continuous
+      config:
+        raw_data_path: /data/otc-prod-bucket/preprocessing/preprocessed/Nemotron-CC/tokenized/modalities/chunk_25.pbin
+        sequence_length: ${settings.step_profile.sequence_length}
+        sample_key: ${settings.referencing_keys.sample_key}
+    - component_key: dataset
+      variant_key: packed_mem_map_dataset_continuous
+      config:
+        raw_data_path: /data/otc-prod-bucket/preprocessing/preprocessed/Nemotron-CC/tokenized/modalities/chunk_26.pbin
         sequence_length: ${settings.step_profile.sequence_length}
         sample_key: ${settings.referencing_keys.sample_key}
 
@@ -433,7 +481,7 @@ lr_scheduler:
     warmup_steps: 2000
     total_steps: ${settings.training_target.num_target_steps}
     initial_lr: 3e-6
-    final_lr: 3e-6
+    final_lr: 3e-5
     max_lr: 3e-4
 
 optimizer:
