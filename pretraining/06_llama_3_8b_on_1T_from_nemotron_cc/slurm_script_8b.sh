@@ -16,7 +16,7 @@
 #SBATCH --error=%x-%j.err.log
 #SBATCH --exclusive
 #SBATCH --array=0-4%1
-#SBATCH --exclude=dgx-3nb-08-14,dgx-3nb-09-34,dgx-3nb-14-04,dgx-3nb-02-[04,14,24,34],dgx-3nb-03-[04,14,24,34],dgx-3nb-04-[04,14,24,34],dgx-3nb-05-[04,14,24,34]
+#SBATCH --nodelist=dgx-3nb-02-[04,14,24,34],dgx-3nb-03-[04,14,24,34],dgx-3nb-04-[04,14,24,34],dgx-3nb-05-[04,14,24],dgx-3nb-08-34,dgx-3nb-09-[04,14],dgx-3nb-14-[14,24,34],dgx-3nb-15-[04,14,24,34],dgx-3nb-16-[04,14,24,34],dgx-3nb-17-[04,14,24]
 
 set -Eeuxo pipefail
 echo "Script parameters: $@"
@@ -89,7 +89,7 @@ ENABLE_NCCL_TESTS=false        # Set to false to skip NCCL performance tests
 # ============================================================================
 
 # EXPERIMENT_DIR="${OUTPUT_ROOT_ON_HOST}/modalities-run-${SLURM_JOB_ID}"
-EXPERIMENT_DIR="${OUTPUT_ROOT_ON_HOST}/modalities-8B-run-on-1T_v2"
+EXPERIMENT_DIR="${OUTPUT_ROOT_ON_HOST}/modalities-8B-run-on-1T_v4"
 
 mkdir -p "${EXPERIMENT_DIR}/logs"
 mkdir -p "${EXPERIMENT_DIR}/errors"

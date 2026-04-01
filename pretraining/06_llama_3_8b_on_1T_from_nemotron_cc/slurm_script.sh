@@ -16,6 +16,7 @@
 #SBATCH --error=%x-%j.err.log
 #SBATCH --exclusive
 #SBATCH --array=0-4
+#SBATCH --nodelist=dgx-3nb-02-[04,14,24,34],dgx-3nb-03-[04,14,24,34],dgx-3nb-04-[04,14,24,34],dgx-3nb-05-[04,14,24],dgx-3nb-08-34,dgx-3nb-09-[04,14],dgx-3nb-14-[14,24,34],dgx-3nb-15-[04,14,24,34],dgx-3nb-16-[04,14,24,34],dgx-3nb-17-[04,14,24]
 
 set -Eeuxo pipefail
 echo "Script parameters: $@"
