@@ -6,24 +6,24 @@
 
 #SBATCH --job-name=modalities-dense-3b-nemotron-cc
 #SBATCH --partition=all
-#SBATCH --qos=critical
+#SBATCH --qos=small
 #SBATCH --nodes=16
 #SBATCH --ntasks-per-node=8
 ##SBATCH --cpus-per-task=27
 #SBATCH --gpus-per-node=8
 #SBATCH --mem=0
-#SBATCH --output=%x-%j.out.log
-#SBATCH --error=%x-%j.err.log
+#SBATCH --output=/data/results/logs/modalities/3B/%x-%j.out.log
+#SBATCH --error=/data/results/logs/modalities/3B/%x-%j.err.log
 #SBATCH --exclusive
-#SBATCH --array=0-4%1
-#SBATCH --exclude=dgx-3nb-08-14,dgx-3nb-09-34,dgx-3nb-14-04
+##SBATCH --array=0-4%1
+##SBATCH --exclude=dgx-3nb-08-14,dgx-3nb-09-34,dgx-3nb-14-04
 
 set -Eeuxo pipefail
 echo "Script parameters: $@"
 sinfo
 
 export ALERT_SCRIPT_DIR=$PWD
-trap 'bash "${ALERT_SCRIPT_DIR}/teams_alert.sh" "${SLURM_JOB_ID:-}" "${OUTPUT_LOG_FILE_PATH:-}" "${ERROR_LOG_FILE_PATH:-}"' ERR
+# trap 'bash "${ALERT_SCRIPT_DIR}/teams_alert.sh" "${SLURM_JOB_ID:-}" "${OUTPUT_LOG_FILE_PATH:-}" "${ERROR_LOG_FILE_PATH:-}"' ERR
 
 ########### added by ms
   # --- NVIDIA / Mellanox ---
@@ -71,8 +71,8 @@ export NUM_OF_HYBRID_EP_RANKS_PER_NVLINK_DOMAIN=8
 # ============================================================================
 
 DATA_ROOT_ON_HOST=/data
-COLD_CONFIG_PATH_ON_HOST=soofi_llama3_3b_telekom_improved_seq_4096.yaml
-WARMSTART_CONFIG_PATH_ON_HOST=soofi_llama3_3b_warmstart_telekom_improved_seq_4096.yaml
+COLD_CONFIG_PATH_ON_HOST=soofi_llama3_3b_telekom_improved_seq_4096_inter_doc.yaml
+WARMSTART_CONFIG_PATH_ON_HOST=soofi_llama3_3b_warmstart_telekom_improved_seq_4096_inter_doc.yaml
 OUTPUT_ROOT_ON_HOST=/data/results/modalities
 HF_HOME_ON_HOST=/data/cache/hf_home
 ROOT_HOME_ON_HOST=/data/cache/root_homes_for_containers/02
@@ -89,7 +89,7 @@ ENABLE_NCCL_TESTS=true        # Set to false to skip NCCL performance tests
 # ============================================================================
 
 # EXPERIMENT_DIR="${OUTPUT_ROOT_ON_HOST}/modalities-run-${SLURM_JOB_ID}"
-EXPERIMENT_DIR="${OUTPUT_ROOT_ON_HOST}/modalities-3B-run-on-1T"
+EXPERIMENT_DIR="${OUTPUT_ROOT_ON_HOST}/modalities-3B-run-on-1T_inter_doc"
 
 mkdir -p "${EXPERIMENT_DIR}/logs"
 mkdir -p "${EXPERIMENT_DIR}/errors"

@@ -199,6 +199,54 @@ train_dataset:
         raw_data_path: /data/otc-prod-bucket/preprocessing/preprocessed/Nemotron-CC/tokenized/modalities/chunk_18.pbin
         sequence_length: ${settings.step_profile.sequence_length}
         sample_key: ${settings.referencing_keys.sample_key}
+    - component_key: dataset
+      variant_key: packed_mem_map_dataset_continuous
+      config:
+        raw_data_path: /data/otc-prod-bucket/preprocessing/preprocessed/Nemotron-CC/tokenized/modalities/chunk_19.pbin
+        sequence_length: ${settings.step_profile.sequence_length}
+        sample_key: ${settings.referencing_keys.sample_key}
+    - component_key: dataset
+      variant_key: packed_mem_map_dataset_continuous
+      config:
+        raw_data_path: /data/otc-prod-bucket/preprocessing/preprocessed/Nemotron-CC/tokenized/modalities/chunk_20.pbin
+        sequence_length: ${settings.step_profile.sequence_length}
+        sample_key: ${settings.referencing_keys.sample_key}
+    - component_key: dataset
+      variant_key: packed_mem_map_dataset_continuous
+      config:
+        raw_data_path: /data/otc-prod-bucket/preprocessing/preprocessed/Nemotron-CC/tokenized/modalities/chunk_21.pbin
+        sequence_length: ${settings.step_profile.sequence_length}
+        sample_key: ${settings.referencing_keys.sample_key}
+    - component_key: dataset
+      variant_key: packed_mem_map_dataset_continuous
+      config:
+        raw_data_path: /data/otc-prod-bucket/preprocessing/preprocessed/Nemotron-CC/tokenized/modalities/chunk_22.pbin
+        sequence_length: ${settings.step_profile.sequence_length}
+        sample_key: ${settings.referencing_keys.sample_key}
+    - component_key: dataset
+      variant_key: packed_mem_map_dataset_continuous
+      config:
+        raw_data_path: /data/otc-prod-bucket/preprocessing/preprocessed/Nemotron-CC/tokenized/modalities/chunk_23.pbin
+        sequence_length: ${settings.step_profile.sequence_length}
+        sample_key: ${settings.referencing_keys.sample_key}
+    - component_key: dataset
+      variant_key: packed_mem_map_dataset_continuous
+      config:
+        raw_data_path: /data/otc-prod-bucket/preprocessing/preprocessed/Nemotron-CC/tokenized/modalities/chunk_24.pbin
+        sequence_length: ${settings.step_profile.sequence_length}
+        sample_key: ${settings.referencing_keys.sample_key}
+    - component_key: dataset
+      variant_key: packed_mem_map_dataset_continuous
+      config:
+        raw_data_path: /data/otc-prod-bucket/preprocessing/preprocessed/Nemotron-CC/tokenized/modalities/chunk_25.pbin
+        sequence_length: ${settings.step_profile.sequence_length}
+        sample_key: ${settings.referencing_keys.sample_key}
+    - component_key: dataset
+      variant_key: packed_mem_map_dataset_continuous
+      config:
+        raw_data_path: /data/otc-prod-bucket/preprocessing/preprocessed/Nemotron-CC/tokenized/modalities/chunk_26.pbin
+        sequence_length: ${settings.step_profile.sequence_length}
+        sample_key: ${settings.referencing_keys.sample_key}
 
 train_dataloader:
   component_key: data_loader
@@ -491,7 +539,7 @@ evaluation_subscriber:
     global_rank: ${settings.cuda_env.global_rank}
     project: soofi_modalities_8B_on_1T_from_nemotron_cc
     mode: ONLINE
-    experiment_id: ${settings.experiment_id}
+    experiment_id: 3B_inter_doc_masking
     directory: ${settings.paths.experiment_folder_path}/wandb
     config_file_path: ${settings.config_file_path}
 

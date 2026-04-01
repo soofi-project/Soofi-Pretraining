@@ -6,14 +6,14 @@
 
 #SBATCH --job-name=modalities-dense-3b-nemotron-cc
 #SBATCH --partition=all
-#SBATCH --qos=critical
+#SBATCH --qos=small
 #SBATCH --nodes=16
 #SBATCH --ntasks-per-node=8
 ##SBATCH --cpus-per-task=27
 #SBATCH --gpus-per-node=8
 #SBATCH --mem=0
-#SBATCH --output=%x-%j.out.log
-#SBATCH --error=%x-%j.err.log
+#SBATCH --output=/data/results/logs/modalities/3B/%x-%j.out.log
+#SBATCH --error=/data/results/logs/modalities/3B/%x-%j.err.log
 #SBATCH --exclusive
 #SBATCH --array=0-4%1
 #SBATCH --exclude=dgx-3nb-08-14,dgx-3nb-09-34,dgx-3nb-14-04
