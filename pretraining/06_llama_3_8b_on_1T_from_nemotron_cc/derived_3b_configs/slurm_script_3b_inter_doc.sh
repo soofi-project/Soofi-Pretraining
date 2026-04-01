@@ -79,6 +79,7 @@ ROOT_HOME_ON_HOST=/data/cache/root_homes_for_containers/02
 USER_HOME_ON_HOST=/data/cache/user_homes_for_containers/$USER/modalities_trainings
 
 MODALITIES_CONTAINER_IMAGE="/data/enroot/images/nemo-custom+modalities.sqsh"
+MODALITIES_REPLACEMENT_CODE="/data/cache/modalities_mounts/modalities_for_inter_document_masking"
 NCCL_CONTAINER_IMAGE="/data/enroot/images/hpc-benchmarks-25.09.sqsh"
 
 # --- Feature Toggles ---
@@ -227,21 +228,18 @@ if grep -E '^\s*mode:\s*ONLINE\s*$' "${MODALITIES_CONFIG_ON_HOST}" >/dev/null; t
     fi
 fi
 
-CONTAINER_MOUNTS="${DATA_ROOT_ON_HOST}:/data:ro,${EXPERIMENT_DIR}:/results,${HF_HOME_ON_HOST}:/hf_home,${HOME_MOUNT_SOURCE}:${HOME_MOUNT_TARGET}"
+CONTAINER_MOUNTS="${DATA_ROOT_ON_HOST}:/data:ro,${EXPERIMENT_DIR}:/results,${HF_HOME_ON_HOST}:/hf_home,${HOME_MOUNT_SOURCE}:${HOME_MOUNT_TARGET},${MODALITIES_REPLACEMENT_CODE}:/opt/modalities:ro"
 if [[ -n "${LATEST_CHECKPOINT_INFO_ON_HOST}" && -f "${LATEST_CHECKPOINT_INFO_ON_HOST}" ]]; then
   CONTAINER_MOUNTS+=",${LATEST_CHECKPOINT_INFO_ON_HOST}:/workspace/last_checkpoint_info.json:ro"
 fi
-
-export OUTPUT_LOG_FILE_PATH="${EXPERIMENT_DIR}/logs/slurm-srun-${SLURM_JOB_ID}.out.log"
-export ERROR_LOG_FILE_PATH="${EXPERIMENT_DIR}/logs/slurm-srun-${SLURM_JOB_ID}.err.log"
 
 MASTER_ADDR=$(scontrol show hostnames "$SLURM_JOB_NODELIST" | head -n 1)
 MASTER_PORT=$(( 15000 + SLURM_JOB_ID % 20000 ))
 
 
 srun --mpi=pmix \
-    --output="${OUTPUT_LOG_FILE_PATH}" \
-    --error="${ERROR_LOG_FILE_PATH}" \
+    --output="${EXPERIMENT_DIR}/logs/slurm-srun-%j.out.log" \
+    --error="${EXPERIMENT_DIR}/logs/slurm-srun-%j.err.log" \
     --container-image=${MODALITIES_CONTAINER_IMAGE} \
     --container-mounts="${CONTAINER_MOUNTS}" \
     bash -lc "\
