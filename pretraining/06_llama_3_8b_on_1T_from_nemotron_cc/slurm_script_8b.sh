@@ -16,6 +16,7 @@
 #SBATCH --error=%x-%j.err.log
 #SBATCH --exclusive
 #SBATCH --array=0-4%1
+#SBATCH --exclude=dgx-3nb-08-14,dgx-3nb-09-34,dgx-3nb-14-04,dgx-3nb-02-[04,14,24,34],dgx-3nb-03-[04,14,24,34],dgx-3nb-04-[04,14,24,34],dgx-3nb-05-[04,14,24,34]
 
 set -Eeuxo pipefail
 echo "Script parameters: $@"
@@ -81,7 +82,7 @@ MODALITIES_CONTAINER_IMAGE="/data/enroot/images/nemo-custom+modalities.sqsh"
 NCCL_CONTAINER_IMAGE="/data/enroot/images/hpc-benchmarks-25.09.sqsh"
 
 # --- Feature Toggles ---
-ENABLE_NCCL_TESTS=true        # Set to false to skip NCCL performance tests
+ENABLE_NCCL_TESTS=false        # Set to false to skip NCCL performance tests
 
 # ============================================================================
 # NOTE CHANGE ABOVE NEEDED FOR YOUR SYSTEM !!!

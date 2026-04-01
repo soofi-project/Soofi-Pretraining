@@ -16,6 +16,7 @@
 #SBATCH --error=%x-%j.err.log
 #SBATCH --exclusive
 #SBATCH --array=0-4%1
+#SBATCH --exclude=dgx-3nb-08-14,dgx-3nb-09-34,dgx-3nb-14-04
 
 set -Eeuxo pipefail
 echo "Script parameters: $@"
