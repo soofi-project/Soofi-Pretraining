@@ -6,7 +6,7 @@
 
 #SBATCH --job-name=modalities-dense-3b-nemotron-cc
 #SBATCH --partition=all
-#SBATCH --qos=small
+#SBATCH --qos=standby
 #SBATCH --nodes=16
 #SBATCH --ntasks-per-node=8
 ##SBATCH --cpus-per-task=27
@@ -15,7 +15,7 @@
 #SBATCH --output=/data/results/logs/modalities/3B/%x-%j.out.log
 #SBATCH --error=/data/results/logs/modalities/3B/%x-%j.err.log
 #SBATCH --exclusive
-##SBATCH --array=0-4%1
+##SBATCH --array=0-2%1
 ##SBATCH --exclude=dgx-3nb-08-14,dgx-3nb-09-34,dgx-3nb-14-04
 
 set -Eeuxo pipefail
@@ -65,6 +65,13 @@ export NVTE_BWD_LAYERNORM_SM_MARGIN=20
 export NVLINK_DOMAIN_SIZE=8
 export USE_MNNVL=0
 export NUM_OF_HYBRID_EP_RANKS_PER_NVLINK_DOMAIN=8
+
+# New ones 
+export NCCL_IB_QPS_PER_CONNECTION=8
+export NCCL_IB_SPLIT_DATA_ON_QPS=0
+#Change those cvariables if the the RDMA intrefaces have different names!!!!!
+export NCCL_NVLS_ENABLE=0
+export NCCL_SHARP_DISABLE=1
 
 # ============================================================================
 # NOTE CHANGE BELOW NEEDED FOR YOUR SYSTEM !!!

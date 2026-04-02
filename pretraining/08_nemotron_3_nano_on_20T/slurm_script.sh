@@ -16,7 +16,7 @@
 ##SBATCH --error=/data/results/logs/%x-%j.err.log
 #SBATCH --exclusive
 #SBATCH --array=0-4%1
-#SBATCH --nodelist=dgx-3nc-04-24,dgx-3nd-02-[04,14,24,34],dgx-3nd-03-[04,14,24,34],dgx-3nd-04-[04,14,24,34],dgx-3nd-05-[04,14,24,34],dgx-3nd-06-[04,14,24,34],dgx-3nd-07-[04,14,24,34],dgx-3nd-08-[04,14,24,34],dgx-3nd-09-[04,14,24,34],dgx-3nd-14-[04,14,24,34],dgx-3nd-15-[04,14,24,34],dgx-3nd-16-[04,14,24,34],dgx-3nd-17-[14,24,34],dgx-3nd-18-[04,14,24,34],dgx-3nd-19-[04,14,24,34],dgx-3nd-20-[04,14,24,34],dgx-3nd-21-[04,14,24,34]
+#SBATCH --nodelist=dgx-3nb-02-[04,14,24,34],dgx-3nb-03-[04,14,24,34],dgx-3nb-04-[04,14,24,34],dgx-3nb-05-[04,14,24,34],dgx-3nb-06-[04,14,34],dgx-3nb-07-[04,14,24,34],dgx-3nb-08-[04,14,24,34],dgx-3nb-09-[04,14,24,34],dgx-3nb-14-[04,14,24,34],dgx-3nb-15-[04,14,24,34],dgx-3nb-16-[04,14,24,34],dgx-3nb-17-[04,14,24,34],dgx-3nb-18-[04,14,24,34],dgx-3nb-19-[04,14,24,34],dgx-3nb-20-[04,14,24,34],dgx-3nb-21-[04,14,24,34],dgx-3nd-17-04
 
 set -Eeuxo pipefail
 echo "Script parameters: $@"
@@ -56,6 +56,13 @@ export SLURM_CPU_BIND="none"
 
 export TORCH_NCCL_TRACE_BUFFER_SIZE=10485760  # 10MB
 export TORCH_NCCL_DUMP_ON_TIMEOUT=1
+
+# New ones 
+export NCCL_IB_QPS_PER_CONNECTION=8
+export NCCL_IB_SPLIT_DATA_ON_QPS=0
+#Change those cvariables if the the RDMA intrefaces have different names!!!!!
+export NCCL_NVLS_ENABLE=0
+export NCCL_SHARP_DISABLE=1
 
 # ============================================================================
 # NOTE CHANGE BELOW NEEDED FOR YOUR SYSTEM !!!
