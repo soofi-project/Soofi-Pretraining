@@ -35,7 +35,6 @@ def main() -> None:
     config.dist.distributed_timeout_minutes = 40
 
     # === Training ===
-    # TODO set to reasonable value on B200
     config.train.micro_batch_size = 1
 
     config.train.global_batch_size = 3072
@@ -53,7 +52,7 @@ def main() -> None:
     config.model.tensor_model_parallel_size = 1
     config.model.sequence_parallel = False
     config.model.virtual_pipeline_model_parallel_size = None
-    config.model.pipeline_model_parallel_size = 2
+    config.model.pipeline_model_parallel_size = 4
     config.model.expert_model_parallel_size = 8
 
     # === MoE Communication ===
