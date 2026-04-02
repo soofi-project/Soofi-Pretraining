@@ -1,0 +1,42 @@
+# 1. Build the Docker image
+#   docker build --rm --no-cache -t nemo-custom:modalities2 -f DockerfileForEnrootWithModalities2 .
+# 2. Import into enroot
+#   enroot import dockerd://nemo-custom:modalities2
+#   enroot import -o /data/enroot/images/nemo-custom+modalities2.sqsh dockerd://nemo-custom:modalities2
+# Beforehand, remove old enroot image if needed
+#   enroot remove -f nemo-custom+modalities2
+#   rm -f nemo-custom+modalities2.sqsh
+# 3. Create an enroot container
+#   enroot create --name nemo-custom+modalities2 nemo-custom+modalities2.sqsh
+# 4. Start the container
+#   enroot start nemo-custom+modalities2 nvidia-smi
+# Example command to run an experiment inside the container
+#   enroot start \
+#     --rw \
+#     --mount /data:/data \
+#     --mount /scripts:/scripts:ro \
+#     --mount /output:/output \
+#     --env-file env.list \
+#     --env EXTRA_VAR=value \
+#     --rdzv_endpoint=${MASTER_ADDR}:${MASTER_PORT} \
+#     --env NCCL_SOCKET_IFNAME=ib0 \
+#     --env NCCL_IB_DISABLE=0 \
+#     nemo-custom+modalities \
+#     bash -c "cd /output && /scripts/run_experiment.sh"
+# Interactive shell example:
+#   enroot start \
+#     --rw \
+#     --mount /data:/data \
+#     --env EXTRA_VAR=value \
+#     nemo-custom+modalities \
+#     bash
+
+FROM nvcr.io/nvidia/nemo:26.02
+
+ARG HTTP_PROXY="http://10.130.0.8:3128/"
+ARG HTTPS_PROXY="http://10.130.0.8:3128/"
+
+RUN cd /opt && git clone https://github.com/Modalities/modalities.git --config "http.proxy=http://10.130.0.8:3128" && \
+    cd modalities && \
+    uv self update && \
+    uv sync --extra cu130
