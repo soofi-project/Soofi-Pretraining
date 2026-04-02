@@ -52,7 +52,7 @@ def main() -> None:
     # Paper (arXiv:2512.20848): Trained on 25T tokens.
     # warmup 8B tokens → stable 80% at 1e-3 → decay 20% to 1e-5
     config.scheduler.lr_decay_style = "WSD" # default in bridge is "cosine" 
-    # Nvidia research used below wsd decay style during training. Not mentioned in paper. 
+    # Nvidia research used below wsd decay style during training. Not mentioned in paper.
     config.scheduler.lr_wsd_decay_style = "minus_sqrt"
     # 8B / 25T = 8e9 / 25e12 = 0.00032 of training tokens
     # warmup tokens for 3T: 0.00032 * 3T = 0.00032 * 3e12 = 9.6e8
@@ -130,7 +130,7 @@ def main() -> None:
     #     enable_logging=True,
     # )
 
-    # Store training configuration 
+    # Store training configuration
     rank = int(os.environ.get("RANK", "0"))
     if rank == 0:
         config.to_yaml(f"{experiment_dir}/config.yaml")
