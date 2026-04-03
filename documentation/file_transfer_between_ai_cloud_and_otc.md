@@ -50,6 +50,51 @@ rclone copy otc-s3:soofi/chunked_tokenized_v1 /data/pretraining/20T_ende/megatro
   --multi-thread-cutoff 256M \
   --stats 10s \
   --log-level INFO
+
+rclone copy otc-s3:soofi/data/pretraining/tokenized/modalities/train_data_v1 /data/pretraining/20T_ende/modalities \
+  --progress \
+  --contimeout 60s \
+  --timeout 600s \
+  --retries 10 \
+  --low-level-retries 20 \
+  --retries-sleep 30s \
+  --s3-chunk-size 512M \
+  --s3-upload-concurrency 10 \
+  --transfers 10 \
+  --checkers 10 \
+  --multi-thread-streams 10 \
+  --multi-thread-cutoff 256M \
+  --stats 10s \
+  --log-level INFO
+
+# Same transfer in a detachable screen session with a log file
+screen -S otc-modalities-download -dm bash -lc '
+  rclone copy otc-s3:soofi/data/pretraining/tokenized/modalities/train_data_v1 /data/pretraining/20T_ende/modalities \
+    --progress \
+    --contimeout 60s \
+    --timeout 600s \
+    --retries 10 \
+    --low-level-retries 20 \
+    --retries-sleep 30s \
+    --s3-chunk-size 512M \
+    --s3-upload-concurrency 10 \
+    --transfers 10 \
+    --checkers 10 \
+    --multi-thread-streams 10 \
+    --multi-thread-cutoff 256M \
+    --stats 10s \
+    --log-level INFO \
+    --log-file /data/results/logs/rclone/otc-modalities-download.log
+'
+
+# List sessions
+screen -ls
+
+# Reattach later
+screen -r otc-modalities-download
+
+# Follow the transfer log without reattaching
+tail -f /data/results/logs/rclone/otc-modalities-download.log
 ```
 
 ### Upload checkpoints from AI Cloud to OTC
