@@ -2144,6 +2144,7 @@ evaluation_subscriber:
   component_key: results_subscriber
   variant_key: wandb
   config:
+    entity: soofi-exchange
     global_rank: ${settings.cuda_env.global_rank}
     project: soofi_modalities_8B_on_20T_from_nemotron_cc
     mode: ONLINE
