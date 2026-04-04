@@ -28,7 +28,7 @@ settings:
     enforce_enough_tokens_in_dataset: false
   step_profile:
     gradient_accumulation_steps: 1
-    local_train_micro_batch_size: 2
+    local_train_micro_batch_size: 4
     sequence_length: 8192
     dp_degree:
       instance_key: dp_degree
