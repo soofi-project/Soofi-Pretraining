@@ -27,14 +27,14 @@ settings:
     enforce_last_step_checkpointed: false
     enforce_enough_tokens_in_dataset: false
   step_profile:
-    gradient_accumulation_steps: 1
-    local_train_micro_batch_size: 4
+    gradient_accumulation_steps: 2
+    local_train_micro_batch_size: 2
     sequence_length: 8192
     dp_degree:
       instance_key: dp_degree
       pass_type: BY_REFERENCE
   training_target:
-    num_target_tokens: 20_000_000_000_000  # TODO: 2^44 + 2^41  +2^37 = 19.928.648.253.440
+    num_target_tokens: 19_999_993_364_480  # TODO: 2^44 + 2^41  +2^37 = 19.928.648.253.440
     num_target_steps:
       component_key: number_conversion
       variant_key: num_steps_from_num_tokens

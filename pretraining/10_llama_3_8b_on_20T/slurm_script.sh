@@ -15,7 +15,7 @@
 #SBATCH --output=%x-%j.out.log
 #SBATCH --error=%x-%j.err.log
 #SBATCH --exclusive
-##SBATCH --array=0-4%1
+#SBATCH --array=0-4%1
 #SBATCH --nodelist=dgx-3nb-02-[04,14,24,34],dgx-3nb-03-[04,14,24,34],dgx-3nb-04-[04,14,24,34],dgx-3nb-05-[04,14,24],dgx-3nb-08-34,dgx-3nb-09-[04,14],dgx-3nb-14-[14,24,34],dgx-3nb-15-[04,14,24,34],dgx-3nb-16-[04,14,24,34],dgx-3nb-17-[04,14,24]
 
 set -Eeuxo pipefail
@@ -65,6 +65,13 @@ export NVTE_BWD_LAYERNORM_SM_MARGIN=20
 export NVLINK_DOMAIN_SIZE=8
 export USE_MNNVL=0
 export NUM_OF_HYBRID_EP_RANKS_PER_NVLINK_DOMAIN=8
+
+# New ones 
+export NCCL_IB_QPS_PER_CONNECTION=8
+export NCCL_IB_SPLIT_DATA_ON_QPS=0
+#Change those cvariables if the the RDMA intrefaces have different names!!!!!
+export NCCL_NVLS_ENABLE=0
+export NCCL_SHARP_DISABLE=1
 
 # ============================================================================
 # NOTE CHANGE BELOW NEEDED FOR YOUR SYSTEM !!!
