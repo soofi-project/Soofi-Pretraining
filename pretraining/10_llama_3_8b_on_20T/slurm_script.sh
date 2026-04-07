@@ -12,6 +12,7 @@
 ##SBATCH --cpus-per-task=27
 #SBATCH --gpus-per-node=8
 #SBATCH --mem=0
+#SBATCH --open-mode=append
 #SBATCH --output=%x-%j.out.log
 #SBATCH --error=%x-%j.err.log
 #SBATCH --exclusive
