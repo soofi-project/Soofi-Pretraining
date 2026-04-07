@@ -6,4 +6,4 @@ After=network-online.target
 [Service]
 Type=oneshot
 WorkingDirectory=%h/dev/SoofiTraining
-ExecStart=%h/dev/SoofiTraining/scripts/checkpoint_backup_modalities/run_schedule_checkpoint_backups_with_systemd.sh /data/results/modalities/modalities-run-on-20T otc-s3:soofi/checkpoints/modalities/modalities-run-on-20T
+ExecStart=%h/dev/SoofiTraining/scripts/checkpoint_backup_modalities/run_schedule_checkpoint_backups_with_systemd.sh /data/results/modalities/modalities-8B-run-on-20T otc-s3:soofi/checkpoints/modalities/8B_on_20T
