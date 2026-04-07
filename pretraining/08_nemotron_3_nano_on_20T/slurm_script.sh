@@ -4,7 +4,7 @@
 # Run Megatron Bridge Training of Nemotron 3 Nano architecture
 # ============================================================================
 
-#SBATCH --job-name=all2all-pretrain-nemotron-3-nano-20T
+#SBATCH --job-name=hybridep-pretrain-nemotron-3-nano-20T
 #SBATCH --partition=all
 #SBATCH --qos=critical
 #SBATCH --nodes=64
@@ -16,7 +16,8 @@
 ##SBATCH --error=/data/results/logs/%x-%j.err.log
 #SBATCH --exclusive
 #SBATCH --array=0-4%1
-#SBATCH --nodelist=dgx-3nb-02-[04,14,24,34],dgx-3nb-03-[04,14,24,34],dgx-3nb-04-[04,14,24,34],dgx-3nb-05-[04,14,24,34],dgx-3nb-06-[04,14,34],dgx-3nb-07-[04,14,24,34],dgx-3nb-08-[04,14,24,34],dgx-3nb-09-[04,14,24,34],dgx-3nb-14-[04,14,24,34],dgx-3nb-15-[04,14,24,34],dgx-3nb-16-[04,14,24,34],dgx-3nb-17-[04,14,24,34],dgx-3nb-18-[04,14,24,34],dgx-3nb-19-[04,14,24,34],dgx-3nb-20-[04,14,24,34],dgx-3nb-21-[04,14,24,34],dgx-3nd-17-04
+#SBATCH --nodelist=dgx-3nc-04-[24,34],dgx-3nd-02-[04,14,24,34],dgx-3nd-03-[14,24,34],dgx-3nd-04-[04,14,24,34],dgx-3nd-05-[04,14,24,34],dgx-3nd-06-[04,14,24,34],dgx-3nd-07-[04,14,24,34],dgx-3nd-08-[04,14,24,34],dgx-3nd-09-[04,14,24,34],dgx-3nd-14-[04,14,24,34],dgx-3nd-15-[04,14,24,34],dgx-3nd-16-[04,14,24,34],dgx-3nd-17-[14,24,34],dgx-3nd-18-[04,14,24,34],dgx-3nd-19-[04,14,24,34],dgx-3nd-20-[04,14,24,34],dgx-3nd-21-[04,14,24,34]
+#SBATCH --open-mode=append
 
 set -Eeuxo pipefail
 echo "Script parameters: $@"

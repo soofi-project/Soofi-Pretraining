@@ -32,10 +32,10 @@ def main() -> None:
         # expert_tensor_parallelism=1, # default
         # expert_model_parallelism=8, # default 8
     )
-    # apply_flex_dispatcher_backend(config.model, "hybridep")
-    # validate_flex_dispatcher_backend(config.model)
+    apply_flex_dispatcher_backend(config.model, "hybridep")
+    validate_flex_dispatcher_backend(config.model)
 
-    config.dist.distributed_timeout_minutes = 40
+    # config.dist.distributed_timeout_minutes = 40
 
     # config.train.micro_batch_size = 8
 
@@ -86,7 +86,7 @@ def main() -> None:
         log_world_size_to_tensorboard=True,
         log_runtime_to_tensorboard=True,
         log_validation_ppl_to_tensorboard=True,
-        timing_log_level=2,
+        timing_log_level=0,
         tensorboard_dir=f"{experiment_dir}/logs/tensorboard",
         wandb_entity="soofi-exchange",
         wandb_project="pretrain-nemotron-3-nano-on-20T-4",
