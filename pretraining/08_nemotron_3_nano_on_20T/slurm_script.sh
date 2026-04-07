@@ -4,7 +4,7 @@
 # Run Megatron Bridge Training of Nemotron 3 Nano architecture
 # ============================================================================
 
-#SBATCH --job-name=hybridep-pretrain-nemotron-3-nano-20T
+#SBATCH --job-name=all2all-pretrain-nemotron-3-nano-20T
 #SBATCH --partition=all
 #SBATCH --qos=critical
 #SBATCH --nodes=64
