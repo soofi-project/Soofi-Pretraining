@@ -32,8 +32,8 @@ def main() -> None:
         # expert_tensor_parallelism=1, # default
         # expert_model_parallelism=8, # default 8
     )
-    apply_flex_dispatcher_backend(config.model, "hybridep")
-    validate_flex_dispatcher_backend(config.model)
+    # apply_flex_dispatcher_backend(config.model, "hybridep")
+    # validate_flex_dispatcher_backend(config.model)
 
     # config.dist.distributed_timeout_minutes = 40
 
