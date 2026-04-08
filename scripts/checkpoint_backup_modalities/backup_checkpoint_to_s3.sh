@@ -10,6 +10,7 @@
 #SBATCH --mem=32G
 #SBATCH --time=04:00:00
 #SBATCH --output=/data/results/backup_logs/%x-%j.out.log
+##SBATCH --dependency=singleton
 
 set -Eeuxo pipefail
 

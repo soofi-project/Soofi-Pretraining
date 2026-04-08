@@ -12,6 +12,7 @@
 #SBATCH --time=04:00:00
 #SBATCH --output=/data/results/hf_exports/logs/%x-%j.out.log
 ##SBATCH --error=/data/results/hf_exports/logs/%x-%j.err.log
+##SBATCH --dependency=singleton
 
 set -Eeuo pipefail
 

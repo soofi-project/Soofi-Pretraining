@@ -41,9 +41,9 @@ Dry-run the scheduler without submitting jobs:
 
 ```bash
 DRY_RUN=true \
-bash scripts/checkpoint_backup_modalities/schedule_checkpoint_backups.sh \
-  /data/results/modalities/modalities-run-on-3T \
-  otc-s3:soofi/checkpoints/modalities/modalities-run-on-3T
+bash schedule_checkpoint_backups.sh \
+  /data/results/modalities/modalities-8B-run-on-20T \
+  otc-s3:soofi/checkpoints/modalities/8B_on_20T
 ```
 
 ## `systemd --user` alternative

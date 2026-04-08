@@ -27,6 +27,9 @@ Environment variables:
                     Default: `<STATE_DIR>/last_check_timestamp.txt`
   WATCH_STATES_CSV  Comma-separated short Slurm states to treat as unhealthy.
                     Default: `drain,drain*,down,down*,drng`
+  WATCH_NODELIST    Slurm-style nodelist of nodes to include in monitoring.
+                    When non-empty, only these nodes are watched.
+                    Default: empty (watch all nodes not on ignore list)
   IGNORE_NODELIST   Slurm-style nodelist of nodes to ignore entirely.
                     Default: the configured DGX ignore list in this script
   DATA_MOUNT        Filesystem path to monitor for disk usage. Default: `/data`
@@ -56,7 +59,9 @@ STATE_DIR="${STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/soofi-cluster-watc
 STATE_FILE="${STATE_FILE:-${STATE_DIR}/last_sinfo_states.tsv}"
 TIMESTAMP_FILE="${TIMESTAMP_FILE:-${STATE_DIR}/last_check_timestamp.txt}"
 WATCH_STATES_CSV="${WATCH_STATES_CSV:-drain,drain*,down,down*,drng}"
-IGNORE_NODELIST_DEFAULT='dgx-3nb-06-[04,14,24,34],dgx-3nb-07-[04,14,24,34],dgx-3nb-08-[04,14,24],dgx-3nb-09-[24,34],dgx-3nb-14-04,dgx-3nb-17-34,dgx-3nb-18-[04,14,24,34],dgx-3nb-19-[04,14,24,34],dgx-3nb-20-[04,14,24,34],dgx-3nb-21-[04,14,24,34],dgx-3nd-17-04,dgx-3nb-05-34,dgx-3nd-03-04'
+WATCH_NODELIST_DEFAULT='dgx-3nb-06-24,dgx-3nc-04-[24,34],dgx-3nd-02-[04,14,24,34],dgx-3nd-03-[14,24,34],dgx-3nd-04-[04,14,24,34],dgx-3nd-05-[04,14,24,34],dgx-3nd-06-[04,14,24,34],dgx-3nd-07-[04,14,24,34],dgx-3nd-08-[04,14,24,34],dgx-3nd-09-[04,14,24,34],dgx-3nd-14-[04,14,24,34],dgx-3nd-15-[04,14,24,34],dgx-3nd-16-[04,14,24,34],dgx-3nd-17-[14,24,34],dgx-3nd-18-[04,14,24,34],dgx-3nd-19-[04,14,24,34],dgx-3nd-20-[04,14,34],dgx-3nd-21-[04,14,24,34],dgx-3nb-02-[04,14,24,34],dgx-3nb-03-[04,14,24,34],dgx-3nb-04-[04,14,24,34],dgx-3nb-05-[04,14,24],dgx-3nb-08-34,dgx-3nb-09-[04,14],dgx-3nb-14-[14,24,34],dgx-3nb-15-[04,14,24,34],dgx-3nb-16-[04,14,24,34],dgx-3nb-17-[04,14,24]'
+WATCH_NODELIST="${WATCH_NODELIST:-$WATCH_NODELIST_DEFAULT}"
+IGNORE_NODELIST_DEFAULT=''
 IGNORE_NODELIST="${IGNORE_NODELIST:-$IGNORE_NODELIST_DEFAULT}"
 DATA_MOUNT="${DATA_MOUNT:-/data}"
 DATA_USAGE_ALERT_PERCENT="${DATA_USAGE_ALERT_PERCENT:-99}"
@@ -204,19 +209,56 @@ expand_node_expression() {
 }
 
 declare -A ignored_nodes=()
-if [[ -n "$IGNORE_NODELIST" ]]; then
-  ignore_entries=()
-  split_nodelist_entries "$IGNORE_NODELIST" ignore_entries
+build_node_set() {
+  local input="$1"
+  local output_array_name="$2"
+  local -n output_array_ref="$output_array_name"
+  local entries=()
+  local entry=""
+  local expanded_nodes=()
+  local expanded_node=""
 
-  for ignore_entry in "${ignore_entries[@]}"; do
-    expanded_ignored_nodes=()
-    expand_node_expression "$ignore_entry" expanded_ignored_nodes
+  output_array_ref=()
 
-    for ignored_node in "${expanded_ignored_nodes[@]}"; do
-      ignored_nodes["$ignored_node"]=1
+  [[ -n "$input" ]] || return 0
+
+  split_nodelist_entries "$input" entries
+
+  for entry in "${entries[@]}"; do
+    expanded_nodes=()
+    expand_node_expression "$entry" expanded_nodes
+
+    for expanded_node in "${expanded_nodes[@]}"; do
+      output_array_ref["$expanded_node"]=1
     done
   done
+}
+
+declare -A watched_nodes=()
+watch_nodes_restricted=false
+
+if [[ -n "$WATCH_NODELIST" ]]; then
+  build_node_set "$WATCH_NODELIST" watched_nodes
+  if (( ${#watched_nodes[@]} > 0 )); then
+    watch_nodes_restricted=true
+  fi
 fi
+
+build_node_set "$IGNORE_NODELIST" ignored_nodes
+
+should_watch_node() {
+  local node="$1"
+
+  if [[ -n "${ignored_nodes[$node]:-}" ]]; then
+    return 1
+  fi
+
+  if [[ "$watch_nodes_restricted" == true && -z "${watched_nodes[$node]:-}" ]]; then
+    return 1
+  fi
+
+  return 0
+}
 
 current_state_file="$(mktemp)"
 cleanup() {
@@ -238,7 +280,7 @@ declare -A previous_states=()
 
 while IFS=$'\t' read -r node state; do
   [[ -n "$node" ]] || continue
-  if [[ -n "${ignored_nodes[$node]:-}" ]]; then
+  if ! should_watch_node "$node"; then
     continue
   fi
   current_states["$node"]="$state"
@@ -250,7 +292,7 @@ for node in "${!current_states[@]}"; do
 done | sort -u > "$current_state_file"
 
 if [[ ! -s "$current_state_file" ]]; then
-  echo "Error: all node states were filtered out by IGNORE_NODELIST for partition: $PARTITION" >&2
+  echo "Error: all node states were filtered out by WATCH_NODELIST/IGNORE_NODELIST for partition: $PARTITION" >&2
   exit 1
 fi
 
@@ -264,7 +306,7 @@ if [[ -f "$STATE_FILE" ]]; then
   had_previous_state=true
   while IFS=$'\t' read -r node state; do
     [[ -n "$node" ]] || continue
-    if [[ -n "${ignored_nodes[$node]:-}" ]]; then
+    if ! should_watch_node "$node"; then
       continue
     fi
     previous_states["$node"]="$state"
