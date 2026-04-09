@@ -1,15 +1,15 @@
 #!/bin/bash
 #SBATCH --job-name=nccl-allreduce
 #SBATCH --partition=all
-#SBATCH --qos=small
-#SBATCH --nodes=2
+#SBATCH --qos=critical
+#SBATCH --nodes=64
 #SBATCH --ntasks-per-node=8
-#SBATCH --cpus-per-task=28
+# SBATCH --cpus-per-task=28
 #SBATCH --gpus-per-node=8
 #SBATCH --mem=0
 #SBATCH --time=00:30:00
 #SBATCH --output=logs/%x-%j.out.log
-#SBATCH --error=logs/%x-%j.err.log
+# SBATCH --error=logs/%x-%j.err.log
 
 sinfo
 
