@@ -1,0 +1,10 @@
+[Unit]
+Description=Run the Slurm drain logger every 15 minutes
+
+[Timer]
+OnCalendar=*-*-* *:00/15:00
+Persistent=true
+Unit=drain-logger.service
+
+[Install]
+WantedBy=timers.target
