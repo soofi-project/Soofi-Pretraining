@@ -29,7 +29,12 @@ Environment variables:
                     Default: `drain,drain*,down,down*,drng`
   WATCH_NODELIST    Slurm-style nodelist of nodes to include in monitoring.
                     When non-empty, only these nodes are watched.
-                    Default: empty (watch all nodes not on ignore list)
+                    Overrides `WATCH_NODELIST_FILE` when set.
+                    Default: empty
+  WATCH_NODELIST_FILE
+                    Path to a file containing the default watch nodelist.
+                    Supports comma-separated and/or newline-separated entries.
+                    Default: `/data/results/mission_control/node_watch_list.txt`
   IGNORE_NODELIST   Slurm-style nodelist of nodes to ignore entirely.
                     Default: the configured DGX ignore list in this script
   DATA_MOUNT        Filesystem path to monitor for disk usage. Default: `/data`
@@ -59,8 +64,8 @@ STATE_DIR="${STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/soofi-cluster-watc
 STATE_FILE="${STATE_FILE:-${STATE_DIR}/last_sinfo_states.tsv}"
 TIMESTAMP_FILE="${TIMESTAMP_FILE:-${STATE_DIR}/last_check_timestamp.txt}"
 WATCH_STATES_CSV="${WATCH_STATES_CSV:-drain,drain*,down,down*,drng}"
-WATCH_NODELIST_DEFAULT='dgx-3nb-08-04,dgx-3nc-04-[24,34],dgx-3nd-02-[04,14,24,34],dgx-3nd-03-[14,24,34],dgx-3nd-04-[04,14,24,34],dgx-3nd-05-[04,14,24,34],dgx-3nd-06-[04,14,24,34],dgx-3nd-07-[04,14,24,34],dgx-3nd-08-[04,14,24,34],dgx-3nd-09-[04,14,24,34],dgx-3nd-14-[04,14,24,34],dgx-3nd-15-[04,14,24,34],dgx-3nd-16-[04,14,24,34],dgx-3nd-17-[14,24,34],dgx-3nd-18-[04,14,24,34],dgx-3nd-19-[04,14,24,34],dgx-3nd-20-[04,14,34],dgx-3nd-21-[04,14,24,34],dgx-3nb-02-[04,14,24,34],dgx-3nb-03-[04,14,24,34],dgx-3nb-04-[04,14,24,34],dgx-3nb-05-[04,14,24],dgx-3nb-08-34,dgx-3nb-09-[04,14],dgx-3nb-14-[14,24],dgx-3nb-15-[04,14,24,34],dgx-3nb-16-[04,14,24,34],dgx-3nb-17-[04,14,24],dgx-3nb-20-14'
-WATCH_NODELIST="${WATCH_NODELIST:-$WATCH_NODELIST_DEFAULT}"
+WATCH_NODELIST_FILE="${WATCH_NODELIST_FILE:-/data/results/mission_control/node_watch_list.txt}"
+WATCH_NODELIST="${WATCH_NODELIST:-}"
 IGNORE_NODELIST_DEFAULT=''
 IGNORE_NODELIST="${IGNORE_NODELIST:-$IGNORE_NODELIST_DEFAULT}"
 DATA_MOUNT="${DATA_MOUNT:-/data}"
@@ -90,6 +95,31 @@ trim_whitespace() {
   value="${value%"${value##*[![:space:]]}"}"
   printf '%s\n' "$value"
 }
+
+load_nodelist_from_file() {
+  local file_path="$1"
+
+  if [[ ! -f "$file_path" ]]; then
+    printf '%s' ""
+    return 0
+  fi
+
+  awk '
+    {
+      gsub(/\r/, "")
+      sub(/[[:space:]]*#.*/, "")
+      gsub(/^[[:space:]]+|[[:space:]]+$/, "")
+      if ($0 != "") {
+        gsub(/[[:space:]]*,[[:space:]]*/, ",")
+        print
+      }
+    }
+  ' "$file_path" | paste -sd, -
+}
+
+if [[ -z "$WATCH_NODELIST" ]]; then
+  WATCH_NODELIST="$(load_nodelist_from_file "$WATCH_NODELIST_FILE")"
+fi
 
 split_nodelist_entries() {
   local input="$1"
