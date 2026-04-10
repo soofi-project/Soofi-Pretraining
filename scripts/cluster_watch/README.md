@@ -8,6 +8,12 @@
 - The watched unhealthy states are configurable through `WATCH_STATES_CSV`, so new states can be added without editing the script.
 - `teams_alert.sh` uses `TEAMS_ALERT_URL` and the same adaptive-card pattern as the checkpoint backup alerts.
 
+## Related watcher
+
+- `drain_logger/watch_drain_reasons.sh` logs new drain transitions for nodes in the `all` and `dev` partitions.
+- It enriches `Reason=...` entries from `scontrol show node` with `sacct` job details when the reason contains a `JobId=` token.
+- See `drain_logger/README.md` for the timer unit and log file setup.
+
 ## Run manually
 
 ```bash
