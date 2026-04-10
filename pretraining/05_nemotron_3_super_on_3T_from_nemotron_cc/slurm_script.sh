@@ -12,8 +12,9 @@
 ##SBATCH --cpus-per-task=27
 #SBATCH --gpus-per-node=8
 #SBATCH --mem=0
+#SBATCH --open-mode=append
 #SBATCH --output=logs/%x-%j.out.log
-#SBATCH --error=logs/%x-%j.err.log
+##SBATCH --error=logs/%x-%j.err.log
 #SBATCH --exclusive
 ##SBATCH --array=0-4%1
 
@@ -48,6 +49,13 @@ export NVTE_UB_SOCKET_IFNAME="bond0"
 export GLOO_SOCKET_IFNAME="bond0"
   # --- Slurm ---
 export SLURM_CPU_BIND="none"
+
+# New ones 
+export NCCL_IB_QPS_PER_CONNECTION=8
+export NCCL_IB_SPLIT_DATA_ON_QPS=0
+#Change those cvariables if the the RDMA intrefaces have different names!!!!!
+export NCCL_NVLS_ENABLE=0
+export NCCL_SHARP_DISABLE=1
 ############### added by ms - end
 
 
@@ -185,9 +193,9 @@ MASTER_PORT=$(( 15000 + SLURM_JOB_ID % 20000 ))
 WORLD_SIZE=$(( SLURM_NNODES * SLURM_NTASKS_PER_NODE ))
 
 
+    # --error="$EXPERIMENT_DIR/logs/slurm-srun-%j.err.log" \
 srun --mpi=pmix \
     --output="$EXPERIMENT_DIR/logs/slurm-srun-%j.out.log" \
-    --error="$EXPERIMENT_DIR/logs/slurm-srun-%j.err.log" \
     --container-image=${NEMO_CONTAINER_IMAGE} \
     --container-mounts=${EXPERIMENT_DIR}:/results,${HF_HOME_ON_HOST}:/hf_home,${DATA_DIR_ON_HOST}:${DATA_DIR_ON_HOST},${HOME_MOUNT_SOURCE}:${HOME_MOUNT_TARGET},${DATA_CACHE_ON_HOST}:/cache/dataset_indices \
     bash -lc "\

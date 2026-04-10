@@ -32,7 +32,7 @@ def main() -> None:
 
     config = nemotron_3_super_pretrain_config()
 
-    config.dist.distributed_timeout_minutes = 40
+    # config.dist.distributed_timeout_minutes = 40
 
     # === Training ===
     config.train.micro_batch_size = 1
@@ -49,10 +49,11 @@ def main() -> None:
 
     # === Parallelism ===
     # TP=1, PP=4, EP=8; VPP disabled (currently unsupported for SSM/Mamba)
+    pp_degree = 4
     config.model.tensor_model_parallel_size = 1
     config.model.sequence_parallel = False
     config.model.virtual_pipeline_model_parallel_size = None
-    config.model.pipeline_model_parallel_size = 4
+    config.model.pipeline_model_parallel_size = pp_degree
     config.model.expert_model_parallel_size = 8
 
     # === MoE Communication ===
@@ -123,7 +124,7 @@ def main() -> None:
 
     # === Logging ===
     config.logger = LoggerConfig(
-        log_interval=10,
+        log_interval=1,
         log_progress=True,
         log_throughput=True,
         log_throughput_to_tensorboard=True,
@@ -135,8 +136,9 @@ def main() -> None:
         tensorboard_dir=f"{experiment_dir}/logs/tensorboard",
         wandb_entity="soofi-exchange",
         wandb_project="pretrain-nemotron-3-super-on-3T",
-        wandb_exp_name=f"{os.getenv("SLURM_JOB_ID", "0")}_pretrain-on-3T",
+        wandb_exp_name=f"{os.getenv("SLURM_JOB_ID", "0")}_{os.getenv("SLURM_JOB_NUM_NODES", "0")}nodes_{pp_degree}pp",
         wandb_save_dir=f"{experiment_dir}/logs",
+        throughput_window_size=10,
     )
 
     # TODO test additional optimization flags
