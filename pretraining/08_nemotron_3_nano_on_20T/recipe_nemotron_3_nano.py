@@ -70,7 +70,7 @@ def main() -> None:
     config.scheduler.lr_warmup_iters = 254
     # WSD decay length: last 20% of training
     # 0.2 * 794_728 = 158,945.6 → 158,946
-    config.scheduler.lr_wsd_decay_iters = 158_946
+    config.scheduler.lr_wsd_decay_iters = 0  # 158_946
 
     # See paper (arXiv:2512.20848) Sec 2.4. Hyperparameters
     config.optimizer.lr = 1e-3  # default in bridge is 1.6e-3
