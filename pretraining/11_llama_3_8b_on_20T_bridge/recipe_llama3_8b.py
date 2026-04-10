@@ -53,7 +53,7 @@ def main() -> None:
 
     # === Logging ===
     config.logger = LoggerConfig(
-        log_interval=1,
+        log_interval=10,
         log_progress=True,
         log_throughput=True,
         log_throughput_to_tensorboard=True,
