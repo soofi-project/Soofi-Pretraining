@@ -45,6 +45,8 @@ def main() -> None:
     config.optimizer.min_lr = 3e-5
     config.optimizer.lr_warmup_iters = 2000
 
+    config.scheduler.lr_warmup_init = 3e-6
+
     # === Garbage collection ===
     config.train.manual_gc = True
     config.train.manual_gc_interval = 101
