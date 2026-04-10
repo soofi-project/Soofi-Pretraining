@@ -62,7 +62,7 @@ def main() -> None:
         timing_log_level=0,
         tensorboard_dir=f"{experiment_dir}/logs/tensorboard",
         wandb_entity="soofi-exchange",
-        wandb_project="pretrain-llama-3-8B",
+        wandb_project="soofi_modalities_8B_on_20T_from_nemotron_cc",
         wandb_exp_name=f"{os.getenv("SLURM_JOB_ID", "0")}_pretrain-on-3T",
         wandb_save_dir=f"{experiment_dir}/logs",
     )
@@ -85,8 +85,7 @@ def main() -> None:
     dataset_cache_path = "/cache/dataset_indices"
     config.dataset.path_to_cache = dataset_cache_path
 
-
-    # Store training configuration 
+    # Store training configuration
     rank = int(os.environ.get("RANK", "0"))
     if rank == 0:
         config.to_yaml(f"{experiment_dir}/config.yaml")
