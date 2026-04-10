@@ -20,7 +20,7 @@ def main() -> None:
     # ===== Override vocab_size for Nemotron tokenizer compatibility =====
     config.model.vocab_size = VOCAB_SIZE
     config.tokenizer.vocab_size = VOCAB_SIZE
-    config.dist.distributed_timeout_minutes = 40
+    # config.dist.distributed_timeout_minutes = 40
     config.train.micro_batch_size = 4 # otherwise set to 2
 
     config.train.global_batch_size = 1024 # default 512 
