@@ -6,21 +6,27 @@
 
 #SBATCH --job-name=llama3_8b-bridge-train-20T
 #SBATCH --partition=all
+##SBATCH --partition=pretraining-256
 #SBATCH --qos=critical
 #SBATCH --nodes=64
 #SBATCH --ntasks-per-node=8
 ##SBATCH --cpus-per-task=27
 #SBATCH --gpus-per-node=8
 #SBATCH --mem=0
+#SBATCH --open-mode=append
 #SBATCH --output=logs/%x-%j.out.log
-#SBATCH --error=logs/%x-%j.err.log
+##SBATCH --error=logs/%x-%j.err.log
 #SBATCH --exclusive
-# SBATCH --array=0-4
-# SBATCH --exclude=dgx-3nb-05-34,dgx-3nb-06-[04,14,24,34],dgx-3nb-07-[04,14,24,34],dgx-3nb-08-[04,14,24],dgx-3nb-09-[24,34],dgx-3nb-14-04,dgx-3nb-17-34,dgx-3nb-18-[04,14,24,34],dgx-3nb-19-[04,14,24,34],dgx-3nb-20-[04,14,24,34],dgx-3nb-21-[04,14,24,34],dgx-3nc-04-[24,34],dgx-3nd-02-[04,14,24,34],dgx-3nd-03-[04,14,24,34],dgx-3nd-04-[04,14,24,34],dgx-3nd-05-[04,14,24,34],dgx-3nd-06-[04,14,24,34],dgx-3nd-07-[04,14,24,34],dgx-3nd-08-[04,14,24,34],dgx-3nd-09-[04,14,24,34],dgx-3nd-14-[04,14,24,34],dgx-3nd-15-[04,14,24,34],dgx-3nd-16-[04,14,24,34],dgx-3nd-17-[04,14,24,34],dgx-3nd-18-[04,14,24,34],dgx-3nd-19-[04,14,24,34],dgx-3nd-20-[04,14,34],dgx-3nd-21-[04,14,24,34]
+#SBATCH --array=0-4
+##SBATCH --nodelist=dgx-3nd-02-[04,14,24,34],dgx-3nd-03-[04,14,24,34],dgx-3nd-04-[04,14,24,34],dgx-3nd-05-[04,14,24,34],dgx-3nd-06-[04,14,24,34],dgx-3nd-07-[04,14,24,34],dgx-3nd-08-[04,14,24,34],dgx-3nd-09-[04,14,24,34]
+#SBATCH --exclude=dgx-3nc-04-34,dgx-3nd-14-[04,14,24,34],dgx-3nd-15-[04,14,24,34],dgx-3nd-16-[04,14,24,34],dgx-3nd-17-[04,14,24,34],dgx-3nd-18-[04,14,24,34],dgx-3nd-19-[04,14,24,34],dgx-3nd-20-[04,14,34],dgx-3nd-21-[04,14,24,34]
 
 set -Eeuxo pipefail
 echo "Script parameters: $@"
 sinfo
+
+export ALERT_SCRIPT_DIR=$PWD
+trap 'bash "${ALERT_SCRIPT_DIR}/teams_alert.sh" "${SLURM_JOB_ID:-}" "${OUTPUT_LOG_FILE_PATH:-}" "${ERROR_LOG_FILE_PATH:-}"' ERR
 
 ########### added by ms
   # --- NVIDIA / Mellanox ---
