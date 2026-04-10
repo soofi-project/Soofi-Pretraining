@@ -5,9 +5,9 @@
 # ============================================================================
 
 #SBATCH --job-name=llama3_8b-bridge-train-20T
-#SBATCH --partition=dev
-# SBATCH --qos=critical
-#SBATCH --nodes=1
+#SBATCH --partition=all
+#SBATCH --qos=critical
+#SBATCH --nodes=64
 #SBATCH --ntasks-per-node=8
 ##SBATCH --cpus-per-task=27
 #SBATCH --gpus-per-node=8
@@ -16,6 +16,7 @@
 #SBATCH --error=logs/%x-%j.err.log
 #SBATCH --exclusive
 # SBATCH --array=0-4
+# SBATCH --exclude=dgx-3nb-05-34,dgx-3nb-06-[04,14,24,34],dgx-3nb-07-[04,14,24,34],dgx-3nb-08-[04,14,24],dgx-3nb-09-[24,34],dgx-3nb-14-04,dgx-3nb-17-34,dgx-3nb-18-[04,14,24,34],dgx-3nb-19-[04,14,24,34],dgx-3nb-20-[04,14,24,34],dgx-3nb-21-[04,14,24,34],dgx-3nc-04-[24,34],dgx-3nd-02-[04,14,24,34],dgx-3nd-03-[04,14,24,34],dgx-3nd-04-[04,14,24,34],dgx-3nd-05-[04,14,24,34],dgx-3nd-06-[04,14,24,34],dgx-3nd-07-[04,14,24,34],dgx-3nd-08-[04,14,24,34],dgx-3nd-09-[04,14,24,34],dgx-3nd-14-[04,14,24,34],dgx-3nd-15-[04,14,24,34],dgx-3nd-16-[04,14,24,34],dgx-3nd-17-[04,14,24,34],dgx-3nd-18-[04,14,24,34],dgx-3nd-19-[04,14,24,34],dgx-3nd-20-[04,14,34],dgx-3nd-21-[04,14,24,34]
 
 set -Eeuxo pipefail
 echo "Script parameters: $@"
@@ -77,7 +78,7 @@ NEMO_CONTAINER_IMAGE="/data/enroot/images/nemo-26.02.sqsh"
 NCCL_CONTAINER_IMAGE="/data/enroot/images/hpc-benchmarks-25.09.sqsh"
 
 # --- Feature Toggles ---
-ENABLE_NCCL_TESTS=false        # Set to false to skip NCCL performance tests
+ENABLE_NCCL_TESTS=true        # Set to false to skip NCCL performance tests
 
 # ============================================================================
 # NOTE CHANGE ABOVE NEEDED FOR YOUR SYSTEM !!!
