@@ -21,7 +21,7 @@ ERROR_LOG_FILE_PATH_VALUE="${3:-}"
 TITLE="Soofi Training Alert"
 MESSAGE=$(
     cat <<EOF
-Nemotron 3 Nano Training Script failed!
+Modalities Training Script failed!
 EOF
 )
 
