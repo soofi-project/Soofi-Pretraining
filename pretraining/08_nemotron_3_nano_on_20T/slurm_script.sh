@@ -17,9 +17,9 @@
 #SBATCH --output=/data/results/logs/%x-%j.out.log
 ##SBATCH --error=/data/results/logs/%x-%j.err.log
 #SBATCH --exclusive
-#SBATCH --array=0-4%1
+#SBATCH --array=0-2%1
 ##SBATCH --nodelist=dgx-3nb-02-[04,14,24,34],dgx-3nb-03-[04,14,24,34],dgx-3nb-04-[04,14,24,34],dgx-3nb-05-[04,14,24,34],dgx-3nb-06-[04,14,24,34],dgx-3nb-07-[04,14,24,34],dgx-3nb-08-[04,14,24,34],dgx-3nb-09-[04,14,24,34],dgx-3nb-14-[04,14,24],dgx-3nb-15-[04,14,24,34],dgx-3nb-16-[04,14,24,34],dgx-3nb-17-[04,14,24,34],dgx-3nb-18-[04,14,24,34],dgx-3nb-19-[04,14,24,34],dgx-3nb-20-[04,14,24,34],dgx-3nb-21-[04,14,24,34],dgx-3nc-04-24
-#SBATCH --exclude=dgx-3nc-04-34,dgx-3nd-02-[04,14,24,34],dgx-3nd-03-[04,14,24,34],dgx-3nd-04-[04,14,24,34],dgx-3nd-05-[04,14,24,34],dgx-3nd-06-[04,14,24,34],dgx-3nd-07-[04,14,24,34],dgx-3nd-08-[04,14,24,34],dgx-3nd-09-[04,14,24,34],dgx-3nd-14-[04,14,24,34],dgx-3nd-15-[04,14,24,34],dgx-3nd-16-[04,14,24,34],dgx-3nd-17-[04,14,24,34],dgx-3nd-18-[04,14,24,34],dgx-3nd-19-[04,14,24,34],dgx-3nd-20-[04,14,34],dgx-3nd-21-[04,14,24,34]
+#SBATCH --exclude=dgx-3nc-04-34,dgx-3nd-02-[04,14,24,34],dgx-3nd-03-[04,14,24,34],dgx-3nd-04-[04,14,24,34],dgx-3nd-05-[04,14,24,34],dgx-3nd-06-[04,14,34],dgx-3nd-07-[04,14,24,34],dgx-3nd-08-[04,14,24,34],dgx-3nd-09-[04,14,24,34],dgx-3nd-14-[04,14,24,34],dgx-3nd-15-[04,14,24,34],dgx-3nd-16-[04,14,24,34],dgx-3nd-17-[04,14,24,34],dgx-3nd-18-[04,14,24,34],dgx-3nd-19-[04,14,24,34],dgx-3nd-20-[04,14,34],dgx-3nd-21-[04,14,24,34],dgx-3nb-14-34
 
 set -Eeuxo pipefail
 echo "Script parameters: $@"
@@ -205,11 +205,26 @@ MASTER_ADDR=$(scontrol show hostnames "$SLURM_JOB_NODELIST" | head -n 1)
 MASTER_PORT=$(( 15000 + SLURM_JOB_ID % 20000 ))
 WORLD_SIZE=$(( SLURM_NNODES * SLURM_NTASKS_PER_NODE ))
 
+CONTAINER_MOUNTS="${EXPERIMENT_DIR}:/results,${HF_HOME_ON_HOST}:/hf_home,${DATA_DIR_ON_HOST}:${DATA_DIR_ON_HOST},${HOME_MOUNT_SOURCE}:${HOME_MOUNT_TARGET},${DATA_CACHE_ON_HOST}:/cache/dataset_indices"
+
+# Fix for int32 overflow in consumed_train_samples in state.py
+SCRIPT_DIR="${PWD}"
+FIXED_STATE_FILE_ON_HOST="${SCRIPT_DIR}/fixed_state.py"
+
+if [ ! -f "${FIXED_STATE_FILE_ON_HOST}" ]; then
+  echo "Error: ${FIXED_STATE_FILE_ON_HOST} not found."
+  exit 1
+fi
+
+CONTAINER_MOUNTS="${CONTAINER_MOUNTS},${FIXED_STATE_FILE_ON_HOST}:/opt/Megatron-Bridge/src/megatron/bridge/training/state.py"
+# Alternative fix
+    # --container-writable \
+      # sed -i 's/int32/int64/g' /opt/Megatron-Bridge/src/megatron/bridge/training/state.py && \
 
 srun --mpi=pmix \
     --output="$OUTPUT_LOG_FILE_PATH" \
     --container-image=${NEMO_CONTAINER_IMAGE} \
-    --container-mounts=${EXPERIMENT_DIR}:/results,${HF_HOME_ON_HOST}:/hf_home,${DATA_DIR_ON_HOST}:${DATA_DIR_ON_HOST},${HOME_MOUNT_SOURCE}:${HOME_MOUNT_TARGET},${DATA_CACHE_ON_HOST}:/cache/dataset_indices \
+    --container-mounts=${CONTAINER_MOUNTS} \
     bash -lc "\
       export RANK=\$SLURM_PROCID
       export LOCAL_RANK=\$SLURM_LOCALID
