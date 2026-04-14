@@ -84,6 +84,10 @@ def main() -> None:
     config.dataset.blend = [datasets, None]
     config.dataset.split = "99.9995,0.0005,0"
 
+    # NOTE if batchgenerator acts up again disable mmap bin files 
+    # config.dataset.mmap_bin_files = False
+    config.dataset.num_workers = 4
+
     dataset_cache_path = "/cache/dataset_indices"
     config.dataset.path_to_cache = dataset_cache_path
 
