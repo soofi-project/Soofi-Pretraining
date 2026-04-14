@@ -22,14 +22,14 @@ crontab -e
 
 # Optional for minimal environments such as cron.
 SBATCH_BIN=/cm/local/apps/slurm/current/bin/sbatch \
-bash "$SOOFI_REPO/scripts/checkpoint_conversion_m-bridge/schedule_hf_conversions.sh" \
+bash "$SOOFI_REPO/scripts/checkpoint_conversion_m-bridge/nemotron_3_nano/schedule_hf_conversions.sh" \
   /data/results/nemotron-3-nano_on_20T_tokens/the-big-run-2/checkpoints \
   /data/results/hf_exports/nemotron-3-nano/20T-training \
   nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16
 
 # Only convert iterations divisible by 4000.
 SBATCH_BIN=/cm/local/apps/slurm/current/bin/sbatch \
-bash "$SOOFI_REPO/scripts/checkpoint_conversion_m-bridge/schedule_hf_conversions.sh" \
+bash "$SOOFI_REPO/scripts/checkpoint_conversion_m-bridge/nemotron_3_nano/schedule_hf_conversions.sh" \
   /data/results/nemotron-3-nano_on_20T_tokens/the-big-run-2/checkpoints \
   /data/results/hf_exports/nemotron-3-nano/20T-training \
   nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16 \
@@ -38,16 +38,16 @@ bash "$SOOFI_REPO/scripts/checkpoint_conversion_m-bridge/schedule_hf_conversions
 # If `HF_MODEL_ID` is already exported, argument 3 can be the divisor.
 HF_MODEL_ID=nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16 \
 SBATCH_BIN=/cm/local/apps/slurm/current/bin/sbatch \
-bash "$SOOFI_REPO/scripts/checkpoint_conversion_m-bridge/schedule_hf_conversions.sh" \
+bash "$SOOFI_REPO/scripts/checkpoint_conversion_m-bridge/nemotron_3_nano/schedule_hf_conversions.sh" \
   /data/results/nemotron-3-nano_on_20T_tokens/the-big-run-2/checkpoints \
   /data/results/hf_exports/nemotron-3-nano/20T-training \
   4000
 
 # Add this entry. Absolute paths are recommended for cron.
-0 */2 * * * /usr/bin/bash -c 'source "$HOME/.bashrc" && SBATCH_BIN=/cm/local/apps/slurm/current/bin/sbatch "$SOOFI_REPO/scripts/checkpoint_conversion_m-bridge/schedule_hf_conversions.sh" /data/results/nemotron-3-nano_on_20T_tokens/the-big-run-2/checkpoints /data/results/hf_exports/nemotron-3-nano/20T-training nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16' >> /data/results/hf_exports/logs/cron/schedule_nemotron_3_nano_20T_conversion.log 2>&1
+0 */2 * * * /usr/bin/bash -c 'source "$HOME/.bashrc" && SBATCH_BIN=/cm/local/apps/slurm/current/bin/sbatch "$SOOFI_REPO/scripts/checkpoint_conversion_m-bridge/nemotron_3_nano/schedule_hf_conversions.sh" /data/results/nemotron-3-nano_on_20T_tokens/the-big-run-2/checkpoints /data/results/hf_exports/nemotron-3-nano/20T-training nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16' >> /data/results/hf_exports/logs/cron/schedule_nemotron_3_nano_20T_conversion.log 2>&1
 
 # Example cron entry with divisor filtering.
-0 */2 * * * /usr/bin/bash -c 'source "$HOME/.bashrc" && SBATCH_BIN=/cm/local/apps/slurm/current/bin/sbatch "$SOOFI_REPO/scripts/checkpoint_conversion_m-bridge/schedule_hf_conversions.sh" /data/results/nemotron-3-nano_on_20T_tokens/the-big-run-2/checkpoints /data/results/hf_exports/nemotron-3-nano/20T-training nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16 4000' >> /data/results/hf_exports/logs/cron/schedule_nemotron_3_nano_20T_conversion.log 2>&1
+0 */2 * * * /usr/bin/bash -c 'source "$HOME/.bashrc" && SBATCH_BIN=/cm/local/apps/slurm/current/bin/sbatch "$SOOFI_REPO/scripts/checkpoint_conversion_m-bridge/nemotron_3_nano/schedule_hf_conversions.sh" /data/results/nemotron-3-nano_on_20T_tokens/the-big-run-2/checkpoints /data/results/hf_exports/nemotron-3-nano/20T-training nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16 4000' >> /data/results/hf_exports/logs/cron/schedule_nemotron_3_nano_20T_conversion.log 2>&1
 ```
 
 ## `systemd --user` alternative
@@ -59,8 +59,8 @@ Install the units:
 
 ```bash
 mkdir -p ~/.config/systemd/user
-cp "$SOOFI_REPO/scripts/checkpoint_conversion_m-bridge/checkpoint-conversion-m-bridge.service" ~/.config/systemd/user/
-cp "$SOOFI_REPO/scripts/checkpoint_conversion_m-bridge/checkpoint-conversion-m-bridge.timer" ~/.config/systemd/user/
+cp "$SOOFI_REPO/scripts/checkpoint_conversion_m-bridge/nemotron_3_nano/checkpoint-conversion-m-bridge.service" ~/.config/systemd/user/
+cp "$SOOFI_REPO/scripts/checkpoint_conversion_m-bridge/nemotron_3_nano/checkpoint-conversion-m-bridge.timer" ~/.config/systemd/user/
 systemctl --user daemon-reload
 ```
 
