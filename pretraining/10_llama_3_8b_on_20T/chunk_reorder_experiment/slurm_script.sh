@@ -17,7 +17,7 @@
 #SBATCH --output=/data/results/logs/modalities/8B/%x-%j.out.log
 #SBATCH --error=/data/results/logs/modalities/8B/%x-%j.err.log
 #SBATCH --exclusive
-#SBATCH --array=0-2%1
+##SBATCH --array=0-2%1
 #SBATCH --nodelist=dgx-3nd-02-[04,14,24,34],dgx-3nd-03-[04,14,24,34],dgx-3nd-04-[04,14,24,34],dgx-3nd-05-[04,14,24,34],dgx-3nd-06-[04,14,34],dgx-3nd-07-[04,14,24,34],dgx-3nd-08-[04,14,24,34],dgx-3nd-09-[04,14,24,34],dgx-4nb-03-04
 
 set -Eeuxo pipefail
