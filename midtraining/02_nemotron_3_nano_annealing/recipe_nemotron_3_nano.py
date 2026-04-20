@@ -52,6 +52,7 @@ def main() -> None:
 
     # 20T tokens in training dataset
     # 5_000_000_000_000 / 25_165_824 ≈ 198_682
+    # TODO update train_iters for annealing dataset
     config.train.train_iters = 198_682
     config.train.eval_interval = 1000
     config.train.eval_iters = 4
