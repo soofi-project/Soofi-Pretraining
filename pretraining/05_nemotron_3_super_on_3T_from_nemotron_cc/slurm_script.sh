@@ -192,12 +192,23 @@ MASTER_ADDR=$(scontrol show hostnames "$SLURM_JOB_NODELIST" | head -n 1)
 MASTER_PORT=$(( 15000 + SLURM_JOB_ID % 20000 ))
 WORLD_SIZE=$(( SLURM_NNODES * SLURM_NTASKS_PER_NODE ))
 
+CONTAINER_MOUNTS="${EXPERIMENT_DIR}:/results,${HF_HOME_ON_HOST}:/hf_home,${DATA_DIR_ON_HOST}:${DATA_DIR_ON_HOST},${HOME_MOUNT_SOURCE}:${HOME_MOUNT_TARGET},${DATA_CACHE_ON_HOST}:/cache/dataset_indices"
+
+SCRIPT_DIR="${PWD}"
+FIXED_DISTRIB_OPTIMIZER_FILE_ON_HOST="${SCRIPT_DIR}/distrib_optimizer.py"
+
+if [ ! -f "${FIXED_DISTRIB_OPTIMIZER_FILE_ON_HOST}" ]; then
+    echo "Error: ${FIXED_DISTRIB_OPTIMIZER_FILE_ON_HOST} not found."
+    exit 1
+fi
+
+CONTAINER_MOUNTS="${CONTAINER_MOUNTS},${FIXED_DISTRIB_OPTIMIZER_FILE_ON_HOST}:/opt/Megatron-Bridge/3rdparty/Megatron-LM/megatron/core/optimizer/distrib_optimizer.py"
 
     # --error="$EXPERIMENT_DIR/logs/slurm-srun-%j.err.log" \
 srun --mpi=pmix \
     --output="$EXPERIMENT_DIR/logs/slurm-srun-%j.out.log" \
     --container-image=${NEMO_CONTAINER_IMAGE} \
-    --container-mounts=${EXPERIMENT_DIR}:/results,${HF_HOME_ON_HOST}:/hf_home,${DATA_DIR_ON_HOST}:${DATA_DIR_ON_HOST},${HOME_MOUNT_SOURCE}:${HOME_MOUNT_TARGET},${DATA_CACHE_ON_HOST}:/cache/dataset_indices \
+    --container-mounts=${CONTAINER_MOUNTS} \
     bash -lc "\
       export RANK=\$SLURM_PROCID
       export LOCAL_RANK=\$SLURM_LOCALID
