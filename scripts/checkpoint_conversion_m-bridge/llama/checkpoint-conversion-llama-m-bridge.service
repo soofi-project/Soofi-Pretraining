@@ -1,0 +1,11 @@
+[Unit]
+Description=Schedule Llama 3 8B M-Bridge checkpoint conversions to Hugging Face format
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/dev/SoofiTraining/scripts/checkpoint_conversion_m-bridge/llama
+# Uncomment to only handle iterations divisible by the configured value.
+Environment=ITERATION_DIVISOR=4000
+ExecStart=%h/dev/SoofiTraining/scripts/checkpoint_conversion_m-bridge/llama/run_schedule_hf_conversions_with_systemd.sh /data/results/llama3_8b_on_20T_tokens/llama3_8b-3T-train-experiments/checkpoints /data/results/hf_exports/llama3_8b/20T-training meta-llama/Llama-3.1-8B

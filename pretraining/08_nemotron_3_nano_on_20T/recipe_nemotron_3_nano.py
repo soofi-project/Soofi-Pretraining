@@ -20,6 +20,9 @@ from megatron.bridge.training.flex_dispatcher_backend import (
 from megatron.bridge.training.gpt_step import forward_step
 from megatron.bridge.training.pretrain import pretrain
 
+# import torch
+
+# torch.cuda.memory.set_per_process_memory_fraction(0.90)
 
 def main() -> None:
     experiment_dir = "/results"
@@ -52,6 +55,8 @@ def main() -> None:
     config.train.train_iters = 794_728
     config.train.eval_interval = 1000
     config.train.eval_iters = 4
+
+    # config.train.iterations_to_skip = list(range(699001, 1000))
 
     # NOTE for debugging, run evaluation only
     # config.train.skip_train = True
@@ -96,7 +101,7 @@ def main() -> None:
 
     # === Checkpointing ===
     checkpoint_dir = f"{experiment_dir}/checkpoints"
-    # config.checkpoint.ckpt_step = 40000
+    # config.checkpoint.ckpt_step = 699000
     config.checkpoint.save = checkpoint_dir
     config.checkpoint.load = checkpoint_dir
     config.checkpoint.save_interval = 1000
@@ -119,10 +124,19 @@ def main() -> None:
     dataset_cache_path = "/cache/dataset_indices"
     config.dataset.path_to_cache = dataset_cache_path
 
-    # TODO test additional optimization flags
     # config.model.moe_router_force_load_balancing = True
+    # config.model.moe_expert_capacity_factor = 1.0
+    # config.model.moe_pad_expert_input_to_capacity = True
+    # config.model.moe_token_drop_policy = "probs"
+
     # config.model.cuda_graph_impl = "transformer_engine"
     # config.model.cuda_graph_scope = ["mamba", "attn"]
+
+    # Enable rerun validation for NaN / Inf checks.
+    # config.rerun_state_machine.rerun_mode = "validate_results"
+    # config.rerun_state_machine.check_for_nan_in_loss = True
+    # config.rerun_state_machine.check_for_spiky_loss = False
+    # config.rerun_state_machine.spiky_loss_factor = 10.0
 
     # === Resilience Configuration ===
     # config.inprocess_restart = InProcessRestartConfig(
