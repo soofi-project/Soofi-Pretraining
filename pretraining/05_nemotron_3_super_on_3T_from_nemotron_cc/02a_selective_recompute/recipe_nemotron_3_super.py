@@ -88,9 +88,9 @@ def main() -> None:
     )
 
     # === DDP ===
-    # Disable runtime gradient health checks for throughput TODO: do we want that?
-    config.ddp.check_for_nan_in_grad = False
-    config.ddp.check_for_large_grads = False
+    # Keep runtime gradient health checks enabled while evaluating these runs.
+    config.ddp.check_for_nan_in_grad = True
+    config.ddp.check_for_large_grads = True
 
     # === LR Schedule ===
     # https://research.nvidia.com/labs/nemotron/files/NVIDIA-Nemotron-3-Super-Technical-Report.pdf
