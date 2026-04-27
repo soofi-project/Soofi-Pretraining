@@ -13,7 +13,7 @@
 #SBATCH --gpus-per-node=8
 #SBATCH --mem=0
 #SBATCH --output=logs/%x-%j.out.log
-#SBATCH --error=logs/%x-%j.err.log
+# SBATCH --error=logs/%x-%j.err.log
 #SBATCH --exclusive
 ##SBATCH --array=0-4
 
@@ -144,13 +144,11 @@ if [ "$ENABLE_NCCL_TESTS" = true ]; then
 
     NCCL_TEST_LOG_FOLDER="${NCCL_TESTS_CONTAINER_EXPERIMENT_ROOT}/${NUM_RANKS}/${SLURM_JOB_ID}"
     NCCL_TEST_OUT_LOG_FILE_PATH="${NCCL_TEST_LOG_FOLDER}/${TEST_NAME}_N${SLURM_JOB_NUM_NODES}n${NUM_RANKS}_pyxis.out.log"
-    NCCL_TEST_ERR_LOG_FILE_PATH="${NCCL_TEST_LOG_FOLDER}/${TEST_NAME}_N${SLURM_JOB_NUM_NODES}n${NUM_RANKS}_pyxis.err.log"
 
     mkdir -p "${NCCL_TEST_LOG_FOLDER}"
 
     NCCL_DEBUG=INFO NCCL_DEBUG_SUBSYS=INIT,ENV,GRAPH srun --time=$NCCL_TESTS_CONTAINER_TIME_LIMIT \
         --output="${NCCL_TEST_OUT_LOG_FILE_PATH}" \
-        --error="${NCCL_TEST_ERR_LOG_FILE_PATH}" \
         --mpi=pmix \
         --container-image=${NCCL_CONTAINER_IMAGE} \
         bash -c "\
@@ -187,7 +185,6 @@ WORLD_SIZE=$(( SLURM_NNODES * SLURM_NTASKS_PER_NODE ))
 
 srun --mpi=pmix \
     --output="$EXPERIMENT_DIR/logs/slurm-srun-%j.out.log" \
-    --error="$EXPERIMENT_DIR/logs/slurm-srun-%j.err.log" \
     --container-image=${NEMO_CONTAINER_IMAGE} \
     --container-mounts=${EXPERIMENT_DIR}:/results,${HF_HOME_ON_HOST}:/hf_home,${DATA_DIR_ON_HOST}:${DATA_DIR_ON_HOST},${HOME_MOUNT_SOURCE}:${HOME_MOUNT_TARGET},${DATA_CACHE_ON_HOST}:/cache/dataset_indices \
     bash -lc "\
