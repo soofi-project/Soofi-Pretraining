@@ -23,13 +23,14 @@ def main() -> None:
     # seq_len * gbs = tokens/step 
     # 4096 * 512 = 2_097_152 tokens/step
 
-    # 1B tokens in training dataset
-    # 1_000_000_000 / 2_097_152 ≈ 476.84
-    config.train.train_iters = 476 
+    # 400B tokens in training dataset
+    # 400_000_000_000 / 2_097_152 ≈ 190,738.83
+    config.train.train_iters = 190738
 
     # === LR Schedule ===
     # TODO set reasonable warmup iterations
-    config.scheduler.lr_warmup_iters = 5 
+    # approx 2% warmup
+    config.scheduler.lr_warmup_iters = 3814
 
     # config.optimizer.lr = 3e-4
     # config.optimizer.min_lr = 3e-5 
