@@ -32,8 +32,10 @@ def main() -> None:
 
     config = nemotron_3_super_pretrain_config()
 
+    # config.dist.distributed_timeout_minutes = 40
+
     # === Training ===
-    config.train.micro_batch_size = 1
+    config.train.micro_batch_size = 2
 
     config.train.global_batch_size = 3072
     # With config.model.seq_length=8192;
@@ -46,13 +48,13 @@ def main() -> None:
     config.train.eval_iters = 4
 
     # === Parallelism ===
-    pp_degree = 1
+    # TP=2, PP=2, EP=8; VPP disabled (currently unsupported for SSM/Mamba)
+    pp_degree = 2
     config.model.tensor_model_parallel_size = 2
-    config.model.context_parallel_size = 1 
     config.model.sequence_parallel = True
     config.model.virtual_pipeline_model_parallel_size = None
     config.model.pipeline_model_parallel_size = pp_degree
-    config.model.expert_model_parallel_size = 64
+    config.model.expert_model_parallel_size = 8
 
     # === MoE Communication ===
     # Flex dispatcher with HybridEP backend for efficient All-to-All on H100/B200
@@ -134,7 +136,7 @@ def main() -> None:
         tensorboard_dir=f"{experiment_dir}/logs/tensorboard",
         wandb_entity="soofi-exchange",
         wandb_project="pretrain-nemotron-3-super-on-3T",
-        wandb_exp_name=f"{os.getenv('SLURM_JOB_ID', '0')}_{os.getenv('SLURM_JOB_NUM_NODES', '0')}nodes_{pp_degree}pp_tp{config.model.tensor_model_parallel_size}",
+        wandb_exp_name=f"{os.getenv('SLURM_JOB_ID', '0')}_{os.getenv('SLURM_JOB_NUM_NODES', '0')}nodes_{pp_degree}pp_tp{config.model.tensor_model_parallel_size}_mbs2",
         wandb_save_dir=f"{experiment_dir}/logs",
         throughput_window_size=10,
     )

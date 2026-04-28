@@ -4,7 +4,7 @@
 # Run Megatron Bridge Training of Nemotron 3 super architecture
 # ============================================================================
 
-#SBATCH --job-name=super-training-03b
+#SBATCH --job-name=super-training-01c
 #SBATCH --partition=all
 #SBATCH --qos=critical
 #SBATCH --nodes=128
@@ -64,7 +64,7 @@ export NCCL_SHARP_DISABLE=1
 # ============================================================================
 
 RUN_SCRIPT="recipe_nemotron_3_super.py"
-RESULTS_DIR_ON_HOST=/data/results/nemotron-3-super_on_3t_tokens/03b_activation_offload_core_attn_attn_proj_expert_fc1_moe_act
+RESULTS_DIR_ON_HOST=/data/results/nemotron-3-super_on_3t_tokens/01c_tp2_pp2_sp_true_mbs2
 HF_HOME_ON_HOST=/data/cache/hf_home
 DATA_DIR_ON_HOST=/data/pretraining/20T_ende/megatron
 DATA_CACHE_ON_HOST=/data/cache/dataset_indices/nemotron-3-nano_on_20T

@@ -32,8 +32,6 @@ def main() -> None:
 
     config = nemotron_3_super_pretrain_config()
 
-    # config.dist.distributed_timeout_minutes = 40
-
     # === Training ===
     config.train.micro_batch_size = 1
 
@@ -48,13 +46,13 @@ def main() -> None:
     config.train.eval_iters = 4
 
     # === Parallelism ===
-    # TP=1, PP=4, EP=8; VPP disabled (currently unsupported for SSM/Mamba)
-    pp_degree = 4
+    pp_degree = 1
     config.model.tensor_model_parallel_size = 1
-    config.model.sequence_parallel = False
+    config.model.context_parallel_size = 1 
+    config.model.sequence_parallel = True
     config.model.virtual_pipeline_model_parallel_size = None
     config.model.pipeline_model_parallel_size = pp_degree
-    config.model.expert_model_parallel_size = 8
+    config.model.expert_model_parallel_size = 64
 
     # === MoE Communication ===
     # Flex dispatcher with HybridEP backend for efficient All-to-All on H100/B200
@@ -74,8 +72,6 @@ def main() -> None:
     # CUDA graphs for attention, Mamba, and MoE router/preprocessing stages
     # config.model.cuda_graph_impl = "transformer_engine"
     # config.model.cuda_graph_scope = ["attn", "mamba", "moe_router", "moe_preprocess"]
-    config.model.fine_grained_activation_offloading = True
-    config.model.offload_modules = ["expert_fc1", "moe_act"]
     config.model.moe_router_fusion = True  # fused router kernel
     config.model.apply_rope_fusion = True  # fused RoPE kernel
     config.model.cross_entropy_fusion_impl = "te"  # TE fused cross-entropy
@@ -138,7 +134,7 @@ def main() -> None:
         tensorboard_dir=f"{experiment_dir}/logs/tensorboard",
         wandb_entity="soofi-exchange",
         wandb_project="pretrain-nemotron-3-super-on-3T",
-        wandb_exp_name=f"{os.getenv('SLURM_JOB_ID', '0')}_{os.getenv('SLURM_JOB_NUM_NODES', '0')}nodes_{pp_degree}pp_offload-a",
+        wandb_exp_name=f"{os.getenv('SLURM_JOB_ID', '0')}_{os.getenv('SLURM_JOB_NUM_NODES', '0')}nodes_{pp_degree}pp_tp{config.model.tensor_model_parallel_size}_ep64_nvfp4",
         wandb_save_dir=f"{experiment_dir}/logs",
         throughput_window_size=10,
     )
