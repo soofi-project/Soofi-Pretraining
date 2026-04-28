@@ -46,7 +46,6 @@ def main() -> None:
     config.train.eval_iters = 4
 
     # === Parallelism ===
-    # TP=2, PP=2, EP=8; VPP disabled (currently unsupported for SSM/Mamba)
     pp_degree = 1
     config.model.tensor_model_parallel_size = 1
     config.model.context_parallel_size = 1 
