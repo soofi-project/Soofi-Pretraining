@@ -57,8 +57,8 @@ def main() -> None:
 
     # === MoE Communication ===
     # Flex dispatcher with HybridEP backend for efficient All-to-All on H100/B200
-    apply_flex_dispatcher_backend(config.model, "hybridep")
-    validate_flex_dispatcher_backend(config.model)
+    # apply_flex_dispatcher_backend(config.model, "hybridep")
+    # validate_flex_dispatcher_backend(config.model)
 
     # === Precision ===
     # DGX-B200 performance guidance recommends MXFP8 for Nemotron 3 Super.
@@ -135,7 +135,7 @@ def main() -> None:
         tensorboard_dir=f"{experiment_dir}/logs/tensorboard",
         wandb_entity="soofi-exchange",
         wandb_project="pretrain-nemotron-3-super-on-3T",
-        wandb_exp_name=f"{os.getenv('SLURM_JOB_ID', '0')}_{os.getenv('SLURM_JOB_NUM_NODES', '0')}nodes_{pp_degree}pp_tp{config.model.tensor_model_parallel_size}",
+        wandb_exp_name=f"{os.getenv('SLURM_JOB_ID', '0')}_{os.getenv('SLURM_JOB_NUM_NODES', '0')}nodes_{pp_degree}pp_tp{config.model.tensor_model_parallel_size}_a2a",
         wandb_save_dir=f"{experiment_dir}/logs",
         throughput_window_size=10,
     )
