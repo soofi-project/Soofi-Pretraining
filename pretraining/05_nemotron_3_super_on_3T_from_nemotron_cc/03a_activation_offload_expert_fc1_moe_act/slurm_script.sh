@@ -7,7 +7,7 @@
 #SBATCH --job-name=super-training-03a
 #SBATCH --partition=all
 #SBATCH --qos=critical
-#SBATCH --nodes=64
+#SBATCH --nodes=128
 #SBATCH --ntasks-per-node=8
 ##SBATCH --cpus-per-task=27
 #SBATCH --gpus-per-node=8
