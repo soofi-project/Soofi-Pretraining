@@ -56,7 +56,7 @@ def main() -> None:
     config.model.pipeline_model_parallel_size = pp_degree
     config.model.expert_model_parallel_size = 8
     config.model.recompute_granularity = "full"
-    config.model.recompute_method = "block"
+    config.model.recompute_method = "uniform"
     config.model.recompute_num_layers = 1
 
     # === MoE Communication ===
