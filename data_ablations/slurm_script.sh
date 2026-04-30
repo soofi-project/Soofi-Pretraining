@@ -16,6 +16,8 @@
 #SBATCH --output=logs/%x-%j.out.log
 # SBATCH --error=logs/%x-%j.err.log
 #SBATCH --exclusive
+#SBATCH --requeue
+#SBATCH --signal=B:TERM@120
 ##SBATCH --array=0-4
 
 set -Eeuxo pipefail
@@ -75,7 +77,7 @@ ENABLE_NCCL_TESTS=true        # Set to false to skip NCCL performance tests
 # NOTE CHANGE ABOVE NEEDED FOR YOUR SYSTEM !!!
 # ============================================================================
 
-EXPERIMENT_DIR="${RESULTS_DIR_ON_HOST}/qwen-3-1p7b-data-ablations-${ABLATION_MIX}-${SLURM_JOB_ID}"
+EXPERIMENT_DIR="${RESULTS_DIR_ON_HOST}/qwen-3-1p7b-data-ablations-${ABLATION_MIX}"
 # EXPERIMENT_DIR="${RESULTS_DIR_ON_HOST}/qwen-3-1p7b-3T-train-for-real"
 
 echo "Results under ${EXPERIMENT_DIR}"

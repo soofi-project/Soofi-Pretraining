@@ -8,7 +8,7 @@
 #SBATCH --partition=all
 #SBATCH --qos=normal
 #SBATCH --nodes=4
-#SBATCH --nodelist=dgx-3nb-02-[04,14,24,34],dgx-3nb-03-[04,14,24,34],dgx-3nb-04-[04,14,24,34],dgx-3nb-05-[04,14,24,34],dgx-3nb-06-[04,14,34],dgx-3nb-07-[04,14,24,34],dgx-3nb-08-[04,24,34],dgx-3nb-09-[04,14,24,34],dgx-3nb-14-[04,24,34],dgx-3nb-15-[04,14,24,34],dgx-3nb-16-[04,14,24,34],dgx-3nb-17-[04,14,24,34],dgx-3nb-18-[04,14,24,34],dgx-3nb-19-[04,14,24,34],dgx-3nc-04-[24,34],dgx-3nd-02-04
+#SBATCH --nodelist=dgx-3nb-02-[04,14,24,34],dgx-3nb-03-[04,14,24,34],dgx-3nb-04-[24,34],dgx-3nb-05-[24,34],dgx-3nb-06-[04,14,34],dgx-3nb-07-[04,14,24,34],dgx-3nb-08-[04,24,34],dgx-3nb-09-[04,14,24,34],dgx-3nb-14-[04,24,34],dgx-3nb-15-[04,14,24,34],dgx-3nb-16-[04,14,24,34],dgx-3nb-17-[04,14,24,34],dgx-3nb-18-[04,14,24,34],dgx-3nb-19-[04,14,24,34],dgx-3nb-20-[04,14,24,34],dgx-3nb-21-[04,14,24,34],dgx-3nc-04-[24,34],dgx-3nd-02-04
 #SBATCH --ntasks-per-node=8
 ##SBATCH --cpus-per-task=27
 #SBATCH --gpus-per-node=8
@@ -16,6 +16,8 @@
 #SBATCH --output=logs/%x-%j.out.log
 # SBATCH --error=logs/%x-%j.err.log
 #SBATCH --exclusive
+#SBATCH --requeue
+#SBATCH --signal=B:TERM@120
 ##SBATCH --array=0-4
 
 set -Eeuxo pipefail
@@ -75,7 +77,7 @@ ENABLE_NCCL_TESTS=true        # Set to false to skip NCCL performance tests
 # NOTE CHANGE ABOVE NEEDED FOR YOUR SYSTEM !!!
 # ============================================================================
 
-EXPERIMENT_DIR="${RESULTS_DIR_ON_HOST}/qwen-3-1p7b-data-ablations-${ABLATION_MIX}-${SLURM_JOB_ID}"
+EXPERIMENT_DIR="${RESULTS_DIR_ON_HOST}/qwen-3-1p7b-data-ablations-${ABLATION_MIX}"
 # EXPERIMENT_DIR="${RESULTS_DIR_ON_HOST}/qwen-3-1p7b-3T-train-for-real"
 
 echo "Results under ${EXPERIMENT_DIR}"
