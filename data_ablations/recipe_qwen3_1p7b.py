@@ -12,8 +12,9 @@ from megatron.bridge.training.pretrain import pretrain
 
 def main() -> None:
     experiment_dir = "/results"
+    ablation_mix = "__MIX_NAME__"
 
-    config = qwen3_1p7b_pretrain_config()    
+    config = qwen3_1p7b_pretrain_config()
 
     # TODO set to reasonable value on B200
     config.train.micro_batch_size = 8
@@ -48,7 +49,7 @@ def main() -> None:
         tensorboard_dir=f"{experiment_dir}/logs/tensorboard",
         wandb_entity="soofi-exchange",
         wandb_project="data-ablations",
-        wandb_exp_name=f"{os.getenv("SLURM_JOB_ID", "0")}_ablation_x",
+        wandb_exp_name=f"{os.getenv('SLURM_JOB_ID', '0')}_{ablation_mix}",
         wandb_save_dir=f"{experiment_dir}/logs",
     )
 
@@ -61,7 +62,7 @@ def main() -> None:
 
     # === Dataset ===
     # NOTE add your datasets here. The dataset should be preprocessed and tokenized.
-    datadir = "/data/otc-prod-bucket/preprocessing/preprocessed/Nemotron-CC/tokenized/megatron"
+    datadir = f"/data/data-ablations/{ablation_mix}/8_chunked_tokenized"
     datasets = list(map(lambda x: x[:-4], glob(f"{datadir}/*.bin")))
     config.dataset.blend = [datasets, None]
 
