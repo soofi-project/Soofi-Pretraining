@@ -8,9 +8,9 @@ selected value are scheduled.
 
 ```bash
 sbatch convert_iteration_to_hf.sh \
-  /data/results/nemotron-3-nano_on_20T_tokens/the-big-run-2/checkpoints \
-  /data/results/hf_exports/nemotron-3-nano/20T-training/22404 \
-  3000 \
+  /data/results/nemotron-3-nano_on_20T_tokens/the-big-run-4/checkpoints \
+  /data/results/hf_exports/nemotron-3-nano/20T-training_4 \
+  794728 \
   nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16
 ```
 
