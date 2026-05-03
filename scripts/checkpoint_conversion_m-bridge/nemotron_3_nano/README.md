@@ -71,6 +71,12 @@ systemctl --user enable --now checkpoint-conversion-m-bridge.timer
 systemctl --user list-timers checkpoint-conversion-m-bridge.timer
 ```
 
+Run without waiting for the first timer trigger:
+
+```bash
+systemctl --user start checkpoint-conversion-m-bridge.service
+```
+
 Example: only convert iterations divisible by `4000` via a user override:
 
 ```bash
