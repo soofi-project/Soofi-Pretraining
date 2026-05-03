@@ -111,7 +111,7 @@ def main() -> None:
     config.train.manual_gc_interval = 101
 
     # === Dataset ===
-    datadir = "/data/pretraining/annealing/megatron"  # TODO
+    datadir = "/data/pretraining/5T_annealing_ende/megatron"
     datasets = list(map(lambda x: x[:-4], glob(f"{datadir}/*.bin")))
     config.dataset.blend = [datasets, None]
     # Test for a bit more than 100M tokens which is about 0.00002% of 5T tokens

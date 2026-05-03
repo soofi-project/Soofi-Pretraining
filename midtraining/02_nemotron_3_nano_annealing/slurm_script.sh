@@ -19,7 +19,7 @@
 #SBATCH --exclusive
 #SBATCH --array=0-2%1
 ##SBATCH --exclude=
-#SBATCH --nodelist=dgx-3nb-02-[04,14,24,34],dgx-3nb-03-[04,14,24,34],dgx-3nb-04-[04,14,24,34],dgx-3nb-05-[04,14,24,34],dgx-3nb-06-[04,14,24,34],dgx-3nb-07-[04,14,24,34],dgx-3nb-08-[04,14,34],dgx-3nb-09-[04,24,34],dgx-3nb-14-[04,14,24],dgx-3nb-15-[04,14,24,34],dgx-3nb-16-[04,14,24,34],dgx-3nb-17-[04,14,24,34],dgx-3nb-18-[04,14,24,34],dgx-3nb-19-[04,14,24,34],dgx-3nb-20-[04,14,24,34],dgx-3nb-21-[04,14,24,34],dgx-3nc-04-24,dgx-3nd-06-24,dgx-3nd-20-34,dgx-3nd-14-24
+#SBATCH --nodelist=dgx-3nb-02-[04,14,24,34],dgx-3nb-03-[04,14,24,34],dgx-3nb-04-[04,14,24,34],dgx-3nb-05-[04,14,24,34],dgx-3nb-06-[04,14,34],dgx-3nb-07-[04,14,24,34],dgx-3nb-08-[04,24,34],dgx-3nb-09-[04,14,24,34],dgx-3nb-14-[04,14,24,34],dgx-3nb-15-[04,14,24,34],dgx-3nb-16-[04,14,24,34],dgx-3nb-17-[04,14,24,34],dgx-3nb-18-[04,14,24,34],dgx-3nb-19-[04,14,24,34],dgx-3nb-20-14,dgx-3nb-21-[04,14,34],dgx-3nc-04-[24,34],dgx-3nd-02-04,dgx-3nd-03-34,dgx-3nd-14-34,dgx-3nd-18-24
 
 set -Eeuxo pipefail
 echo "Script parameters: $@"
@@ -75,7 +75,7 @@ RUN_SCRIPT="recipe_nemotron_3_nano.py"
 RUN_SCRIPT_STORE="recipe_nemotron_3_nano_${SLURM_JOB_ID}${SLURM_ARRAY_TASK_ID:+_${SLURM_ARRAY_TASK_ID}}.py"
 RESULTS_DIR_ON_HOST=/data/results/nemotron-3-nano_on_20T_tokens
 HF_HOME_ON_HOST=/data/cache/hf_home
-DATA_DIR_ON_HOST=/data/pretraining/annealing/megatron  # TODO
+DATA_DIR_ON_HOST=/data/pretraining/5T_annealing_ende/megatron
 DATA_CACHE_ON_HOST=/data/cache/dataset_indices/nemotron-3-nano_on_20T
 ROOT_HOME_ON_HOST=/data/cache/root_homes_for_containers/01
 USER_HOME_ON_HOST=/data/cache/user_homes_for_containers/$USER/m-bridge_trainings
