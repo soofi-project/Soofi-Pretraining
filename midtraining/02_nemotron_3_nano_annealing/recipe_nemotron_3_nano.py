@@ -97,9 +97,12 @@ def main() -> None:
 
     # === Checkpointing ===
     checkpoint_dir = f"{experiment_dir}/checkpoints"
+    warmstart_checkpoint_dir = os.getenv("WARMSTART_CHECKPOINT_DIR")
     # config.checkpoint.ckpt_step = 699000
     config.checkpoint.save = checkpoint_dir
     config.checkpoint.load = checkpoint_dir
+    if warmstart_checkpoint_dir:
+        config.checkpoint.pretrained_checkpoint = warmstart_checkpoint_dir
     config.checkpoint.save_interval = 1000
     # config.checkpoint.load_optim=False
     # NOTE reshardable checkpointing is buggy! Do not use!

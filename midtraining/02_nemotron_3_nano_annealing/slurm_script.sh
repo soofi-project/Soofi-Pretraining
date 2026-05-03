@@ -79,6 +79,8 @@ DATA_DIR_ON_HOST=/data/pretraining/5T_annealing_ende/megatron
 DATA_CACHE_ON_HOST=/data/cache/dataset_indices/nemotron-3-nano_on_20T
 ROOT_HOME_ON_HOST=/data/cache/root_homes_for_containers/01
 USER_HOME_ON_HOST=/data/cache/user_homes_for_containers/$USER/m-bridge_trainings
+WARMSTART_CHECKPOINT_DIR_ON_HOST=""
+WARMSTART_CHECKPOINT_DIR_IN_CONTAINER="/warmstart_checkpoint"
 
 NEMO_CONTAINER_IMAGE="/data/enroot/images/nemo-26.02.sqsh"
 NCCL_CONTAINER_IMAGE="/data/enroot/images/hpc-benchmarks-25.09.sqsh"
@@ -207,6 +209,15 @@ WORLD_SIZE=$(( SLURM_NNODES * SLURM_NTASKS_PER_NODE ))
 
 CONTAINER_MOUNTS="${EXPERIMENT_DIR}:/results,${HF_HOME_ON_HOST}:/hf_home,${DATA_DIR_ON_HOST}:${DATA_DIR_ON_HOST},${HOME_MOUNT_SOURCE}:${HOME_MOUNT_TARGET},${DATA_CACHE_ON_HOST}:/cache/dataset_indices"
 
+if [[ -n "${WARMSTART_CHECKPOINT_DIR_ON_HOST}" ]]; then
+  if [[ ! -d "${WARMSTART_CHECKPOINT_DIR_ON_HOST}" ]]; then
+    echo "Error: warm-start checkpoint directory not found: ${WARMSTART_CHECKPOINT_DIR_ON_HOST}"
+    exit 1
+  fi
+  CONTAINER_MOUNTS="${CONTAINER_MOUNTS},${WARMSTART_CHECKPOINT_DIR_ON_HOST}:${WARMSTART_CHECKPOINT_DIR_IN_CONTAINER}:ro"
+  export WARMSTART_CHECKPOINT_DIR="${WARMSTART_CHECKPOINT_DIR_IN_CONTAINER}"
+fi
+
 # Fix for int32 overflow in consumed_train_samples in state.py
 SCRIPT_DIR="${PWD}"
 FIXED_STATE_FILE_ON_HOST="${SCRIPT_DIR}/fixed_state.py"
@@ -230,6 +241,7 @@ srun --mpi=pmix \
       export WORLD_SIZE=$SLURM_NTASKS
       export MASTER_ADDR=${MASTER_ADDR}
       export MASTER_PORT=${MASTER_PORT}
+      export WARMSTART_CHECKPOINT_DIR=${WARMSTART_CHECKPOINT_DIR:-}
       cd /results && \
       numactl --cpunodebind=\$((SLURM_LOCALID/4)) --membind=\$((SLURM_LOCALID/4)) \
       python ${RUN_SCRIPT_STORE}"
