@@ -8,4 +8,4 @@ Type=oneshot
 WorkingDirectory=%h/dev/SoofiTraining
 # Uncomment to only handle iterations divisible by the configured value.
 Environment=ITERATION_DIVISOR=4000
-ExecStart=%h/dev/SoofiTraining/scripts/checkpoint_backup_m-bridge/run_schedule_checkpoint_backups_with_systemd.sh /data/results/nemotron-3-nano_on_20T_tokens/the-big-run-4/checkpoints otc-s3:soofi/checkpoints/bridge/nano_on_20T_4
+ExecStart=%h/dev/SoofiTraining/scripts/checkpoint_backup_m-bridge/run_schedule_checkpoint_backups_with_systemd.sh /data/results/nemotron-3-nano_annealing_on_5T/the-big-run-4/checkpoints otc-s3:soofi/checkpoints/bridge/nano_on_5t_annealing

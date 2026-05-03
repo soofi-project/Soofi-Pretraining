@@ -16,9 +16,9 @@ This avoids backing up a checkpoint that is still being written, because iterati
 
 ```bash
 sbatch backup_iteration_to_s3.sh \
-  /data/results/nemotron-3-nano_on_20T_tokens/the-big-run-2/checkpoints \
-  otc-s3:soofi/checkpoints/bridge/nano_on_20T \
-  36000
+  /data/results/nemotron-3-nano_on_20T_tokens/the-big-run-4/checkpoints \
+  otc-s3:soofi/checkpoints/bridge/nano_on_20T_4 \
+  794728
 ```
 
 ## Schedule regular backups
@@ -70,6 +70,12 @@ Enable and start the timer:
 ```bash
 systemctl --user enable --now checkpoint-backup-m-bridge.timer
 systemctl --user list-timers checkpoint-backup-m-bridge.timer
+```
+
+Run without waiting for the first timer trigger:
+
+```bash
+systemctl --user start checkpoint-backup-m-bridge.service
 ```
 
 Example: only back up iterations divisible by `4000` via a user override:
