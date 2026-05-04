@@ -5,7 +5,7 @@ After=network-online.target
 
 [Service]
 Type=oneshot
-WorkingDirectory=%h/dev/SoofiTraining/scripts/checkpoint_conversion_m-bridge
+WorkingDirectory=%h/dev/SoofiTraining/scripts/checkpoint_conversion_m-bridge/nemotron_3_nano
 # Uncomment to only handle iterations divisible by the configured value.
 Environment=ITERATION_DIVISOR=4000
-ExecStart=%h/dev/SoofiTraining/scripts/checkpoint_conversion_m-bridge/nemotron_3_nano/run_schedule_hf_conversions_with_systemd.sh /data/results/nemotron-3-nano_on_20T_tokens/the-big-run-4/checkpoints /data/results/hf_exports/nemotron-3-nano/20T-training_4 nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16
+ExecStart=%h/dev/SoofiTraining/scripts/checkpoint_conversion_m-bridge/nemotron_3_nano/run_schedule_hf_conversions_with_systemd.sh /data/results/nemotron-3-nano_annealing_on_5T/the-big-run-4/checkpoints /data/results/hf_exports/nemotron-3-nano/5T-annealing nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16

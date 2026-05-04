@@ -4,10 +4,11 @@
 # Run Megatron Bridge Training of Qwen 3 1p7b
 # ============================================================================
 
-#SBATCH --job-name=megatron-bridge-train-qwen-3-1p7b
+#SBATCH --job-name=megatron-bridge-train-qwen-3-1p7b-__MIX_NAME__
 #SBATCH --partition=all
-#SBATCH --qos=critical
-#SBATCH --nodes=2
+#SBATCH --qos=normal
+#SBATCH --nodes=4
+#SBATCH --nodelist=__NODELIST__
 #SBATCH --ntasks-per-node=8
 ##SBATCH --cpus-per-task=27
 #SBATCH --gpus-per-node=8
@@ -15,6 +16,8 @@
 #SBATCH --output=logs/%x-%j.out.log
 # SBATCH --error=logs/%x-%j.err.log
 #SBATCH --exclusive
+#SBATCH --requeue
+#SBATCH --signal=B:TERM@120
 ##SBATCH --array=0-4
 
 set -Eeuxo pipefail
@@ -55,10 +58,11 @@ export SLURM_CPU_BIND="none"
 # NOTE CHANGE BELOW NEEDED FOR YOUR SYSTEM !!!
 # ============================================================================
 
+ABLATION_MIX="__MIX_NAME__"
 RUN_SCRIPT="recipe_qwen3_1p7b.py"
-RESULTS_DIR_ON_HOST=/data/results/qwen-3-1p7b_data_ablations
+RESULTS_DIR_ON_HOST=/data/data-ablations/results
 HF_HOME_ON_HOST=/data/cache/hf_home
-DATA_DIR_ON_HOST=/data/pretraining/20T_ende/megatron
+DATA_DIR_ON_HOST=/data/data-ablations/${ABLATION_MIX}/8_chunked_tokenized
 DATA_CACHE_ON_HOST=/data/cache/dataset_indices
 ROOT_HOME_ON_HOST=/data/cache/root_homes_for_containers/01
 USER_HOME_ON_HOST=/data/cache/user_homes_for_containers/$USER/m-bridge_trainings
@@ -73,7 +77,7 @@ ENABLE_NCCL_TESTS=true        # Set to false to skip NCCL performance tests
 # NOTE CHANGE ABOVE NEEDED FOR YOUR SYSTEM !!!
 # ============================================================================
 
-EXPERIMENT_DIR="${RESULTS_DIR_ON_HOST}/qwen-3-1p7b-data-ablations-${SLURM_JOB_ID}"
+EXPERIMENT_DIR="${RESULTS_DIR_ON_HOST}/qwen-3-1p7b-data-ablations-${ABLATION_MIX}"
 # EXPERIMENT_DIR="${RESULTS_DIR_ON_HOST}/qwen-3-1p7b-3T-train-for-real"
 
 echo "Results under ${EXPERIMENT_DIR}"
@@ -105,11 +109,13 @@ export UB_SKIPMC=0
 export HF_HOME="/hf_home"
 
 # If W&B is used in online mode, check if the API key is set, otherwise exit with an error.
+{ set +x
 if [ "$WANDB_MODE" = "online" ] && [ -z "$WANDB_API_KEY" ]; then
     echo "Error: WANDB_MODE is set to online but WANDB_API_KEY is not set."
     echo "Please set the WANDB_API_KEY environment variable to use W&B in online mode."
     exit 1
 fi
+set -x; } 2>/dev/null
 
 # Proxy setup
 export HTTP_PROXY='http://10.130.0.8:3128/'
@@ -195,7 +201,7 @@ srun --mpi=pmix \
       export MASTER_PORT=${MASTER_PORT}
       cd /results && \
       numactl --cpunodebind=\$((SLURM_LOCALID/4)) --membind=\$((SLURM_LOCALID/4)) \
-      python ${RUN_SCRIPT}" 
+      python ${RUN_SCRIPT}" \
     || { echo "Training failed, check logs"; exit 1; }
 
 echo "=========================================="

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """
-Nemotron-3 Nano 20T Pretraining Recipe
+Nemotron-3 Nano 5T Midtraining Recipe
 """
+
 import os
 from glob import glob
 
@@ -51,7 +52,9 @@ def main() -> None:
     # 8192 * 3072 = 25_165_824 tokens/step
 
     # 5_000_000_000_000 / 25_165_824 ≈ 198_682
-    config.train.train_iters = 198_682
+    # + 20_000_000_000_000 / 25_165_824 ≈ 794_728
+    annealing_iters = 198_682
+    config.train.train_iters = annealing_iters + 794_728
     config.train.eval_interval = 1000
     config.train.eval_iters = 4
 
@@ -71,7 +74,7 @@ def main() -> None:
     # No warmup
     config.scheduler.lr_warmup_iters = 0
     # WSD decay length
-    config.scheduler.lr_wsd_decay_iters = config.train.train_iters
+    config.scheduler.lr_wsd_decay_iters = annealing_iters
 
     # See paper (arXiv:2512.20848) Sec 2.4. Hyperparameters
     config.optimizer.lr = 1e-3  # default in bridge is 1.6e-3
@@ -97,9 +100,12 @@ def main() -> None:
 
     # === Checkpointing ===
     checkpoint_dir = f"{experiment_dir}/checkpoints"
-    # config.checkpoint.ckpt_step = 699000
+    warmstart_checkpoint_dir = os.getenv("WARMSTART_CHECKPOINT_DIR")
+    # config.checkpoint.ckpt_step = 0
     config.checkpoint.save = checkpoint_dir
     config.checkpoint.load = checkpoint_dir
+    if warmstart_checkpoint_dir:
+        config.checkpoint.pretrained_checkpoint = warmstart_checkpoint_dir
     config.checkpoint.save_interval = 1000
     # config.checkpoint.load_optim=False
     # NOTE reshardable checkpointing is buggy! Do not use!
@@ -111,11 +117,12 @@ def main() -> None:
     config.train.manual_gc_interval = 101
 
     # === Dataset ===
-    datadir = "/data/pretraining/annealing/megatron"  # TODO
+    datadir = "/data/pretraining/5T_annealing_ende/megatron"
     datasets = list(map(lambda x: x[:-4], glob(f"{datadir}/*.bin")))
     config.dataset.blend = [datasets, None]
-    # Test for a bit more than 100M tokens which is about 0.00002% of 5T tokens
-    config.dataset.split = "99.9995,0.00002,0"
+    # Test for a bit more than 100M tokens which is about 0.0002% of 5T tokens
+    config.dataset.split = "99.9998,0.0002,0"
+    config.dataset.dataloader_type = "cyclic"
 
     dataset_cache_path = "/cache/dataset_indices"
     config.dataset.path_to_cache = dataset_cache_path

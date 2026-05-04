@@ -16,6 +16,7 @@ VOCAB_SIZE = 131072
 
 def main() -> None:
     experiment_dir = "/results"
+    ablation_mix = "__MIX_NAME__"
 
     config = qwen3_1p7b_pretrain_config()    
     
@@ -37,8 +38,7 @@ def main() -> None:
 
     # === LR Schedule ===
     # TODO set reasonable warmup iterations
-    # approx 2% warmup
-    config.scheduler.lr_warmup_iters = 3814
+    config.scheduler.lr_warmup_iters = 2000
 
     # config.optimizer.lr = 3e-4
     # config.optimizer.min_lr = 3e-5 
@@ -57,7 +57,7 @@ def main() -> None:
         tensorboard_dir=f"{experiment_dir}/logs/tensorboard",
         wandb_entity="soofi-exchange",
         wandb_project="data-ablations",
-        wandb_exp_name=f"{os.getenv("SLURM_JOB_ID", "0")}_ablation_x",
+        wandb_exp_name=f"{os.getenv('SLURM_JOB_ID', '0')}_{ablation_mix}",
         wandb_save_dir=f"{experiment_dir}/logs",
     )
 
@@ -66,11 +66,11 @@ def main() -> None:
     config.checkpoint.save = checkpoint_dir
     config.checkpoint.load = checkpoint_dir
     # NOTE adjust save interval as needed.
-    config.checkpoint.save_interval = 100
+    config.checkpoint.save_interval = 10000
 
     # === Dataset ===
     # NOTE add your datasets here. The dataset should be preprocessed and tokenized.
-    datadir = "/data/otc-prod-bucket/preprocessing/preprocessed/Nemotron-CC/tokenized/megatron"
+    datadir = f"/data/data-ablations/{ablation_mix}/8_chunked_tokenized"
     datasets = list(map(lambda x: x[:-4], glob(f"{datadir}/*.bin")))
     config.dataset.blend = [datasets, None]
 
@@ -79,9 +79,9 @@ def main() -> None:
     config.train.manual_gc_interval = 100
 
     # NOTE do we need a val split?
-    config.train.eval_interval = 100
-    config.train.eval_iters = 4
-    config.dataset.split = "99.996,0.004,0"
+    config.train.eval_interval = 5000
+    config.train.eval_iters = 2
+    config.dataset.split = "99.990,0.010,0"
 
     # Store training configuration 
     rank = int(os.environ.get("RANK", "0"))
