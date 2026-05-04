@@ -17,17 +17,22 @@ For every new drain event, the script:
   - looks for `JobId=<id>` inside the reason
   - when a job id is present, runs `sacct` and logs JobID, JobName, User,
     State, Start, and End for that job
+  - logs ended jobs that were last seen on the drained node and had not yet
+    been cleared by a later successful job start on that node
 
 Environment variables:
   PARTITIONS         Comma-separated Slurm partitions to inspect.
                      Default: `all,dev`
   SINFO_BIN          Path to the `sinfo` binary. Default: `sinfo`
   SCONTROL_BIN       Path to the `scontrol` binary. Default: `scontrol`
+  SQUEUE_BIN         Path to the `squeue` binary. Default: `squeue`
   SACCT_BIN          Path to the `sacct` binary. Default: `sacct`
   STATE_DIR          Directory for persisted watcher state and logs.
                      Default: `${XDG_STATE_HOME:-$HOME/.local/state}/soofi-cluster-watch/drain-logger`
   STATE_FILE         Override the persisted state file path.
                      Default: `<STATE_DIR>/last_node_states.tsv`
+  JOB_STATE_FILE     Override the persisted job/node memory file path.
+                     Default: `<STATE_DIR>/job_node_memory.psv`
   TIMESTAMP_FILE     Override the timestamp file path.
                      Default: `<STATE_DIR>/last_check_timestamp.txt`
   LOG_FILE           Override the drain event log path.
@@ -53,9 +58,11 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PARTITIONS="${PARTITIONS:-all,dev}"
 SINFO_BIN="${SINFO_BIN:-sinfo}"
 SCONTROL_BIN="${SCONTROL_BIN:-scontrol}"
+SQUEUE_BIN="${SQUEUE_BIN:-squeue}"
 SACCT_BIN="${SACCT_BIN:-sacct}"
 STATE_DIR="${STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/soofi-cluster-watch/drain-logger}"
 STATE_FILE="${STATE_FILE:-${STATE_DIR}/last_node_states.tsv}"
+JOB_STATE_FILE="${JOB_STATE_FILE:-${STATE_DIR}/job_node_memory.psv}"
 TIMESTAMP_FILE="${TIMESTAMP_FILE:-${STATE_DIR}/last_check_timestamp.txt}"
 LOG_FILE="${LOG_FILE:-${STATE_DIR}/drain_events.log}"
 WATCH_STATES_CSV="${WATCH_STATES_CSV:-drain,drain*,drng,drng*}"
@@ -67,6 +74,11 @@ fi
 
 if ! command -v "$SCONTROL_BIN" >/dev/null 2>&1; then
   echo "Error: scontrol binary not found: $SCONTROL_BIN" >&2
+  exit 1
+fi
+
+if ! command -v "$SQUEUE_BIN" >/dev/null 2>&1; then
+  echo "Error: squeue binary not found: $SQUEUE_BIN" >&2
   exit 1
 fi
 
@@ -97,6 +109,11 @@ append_csv_unique() {
   local item="$2"
   local normalized_existing=",${existing},"
 
+  [[ -n "$item" ]] || {
+    printf '%s\n' "$existing"
+    return 0
+  }
+
   if [[ -z "$existing" ]]; then
     printf '%s\n' "$item"
     return 0
@@ -108,6 +125,41 @@ append_csv_unique() {
   fi
 
   printf '%s,%s\n' "$existing" "$item"
+}
+
+csv_contains() {
+  local existing="$1"
+  local item="$2"
+
+  [[ -n "$item" ]] || return 1
+  [[ ",${existing}," == *",${item},"* ]]
+}
+
+remove_csv_item() {
+  local existing="$1"
+  local item="$2"
+  local result=""
+  local value
+  local -a values=()
+
+  IFS=',' read -r -a values <<< "$existing"
+  for value in "${values[@]}"; do
+    [[ -n "$value" ]] || continue
+    [[ "$value" != "$item" ]] || continue
+    result="$(append_csv_unique "$result" "$value")"
+  done
+
+  printf '%s\n' "$result"
+}
+
+sanitize_state_field() {
+  local value="$1"
+
+  value="${value//$'\t'/ }"
+  value="${value//$'\r'/ }"
+  value="${value//$'\n'/ }"
+  value="${value//|/ }"
+  printf '%s\n' "$value"
 }
 
 IFS=',' read -r -a watched_state_patterns <<< "$WATCH_STATES_CSV"
@@ -193,9 +245,82 @@ format_sacct_summary() {
     "${selected_end:-unknown}"
 }
 
+expand_nodelist() {
+  local nodelist="$1"
+
+  "$SCONTROL_BIN" show hostnames "$nodelist" 2>/dev/null || printf '%s\n' "$nodelist"
+}
+
+format_stored_job_summary() {
+  local job_id="$1"
+
+  printf 'JobID=%s | JobName=%s | User=%s | LastSqueueState=%s | Start=%s | LastSeen=%s | RememberedNodes=%s\n' \
+    "$job_id" \
+    "${remembered_job_names[$job_id]:-unknown}" \
+    "${remembered_job_users[$job_id]:-unknown}" \
+    "${remembered_job_states[$job_id]:-unknown}" \
+    "${remembered_job_starts[$job_id]:-unknown}" \
+    "${remembered_job_last_seen[$job_id]:-unknown}" \
+    "${remembered_job_nodes[$job_id]:-unknown}"
+}
+
+remove_remembered_node() {
+  local node="$1"
+  local job_id
+
+  for job_id in "${!remembered_job_nodes[@]}"; do
+    remembered_job_nodes["$job_id"]="$(remove_csv_item "${remembered_job_nodes[$job_id]}" "$node")"
+
+    if [[ -z "${remembered_job_nodes[$job_id]}" ]]; then
+      unset 'remembered_job_nodes[$job_id]'
+      unset 'remembered_job_names[$job_id]'
+      unset 'remembered_job_users[$job_id]'
+      unset 'remembered_job_states[$job_id]'
+      unset 'remembered_job_starts[$job_id]'
+      unset 'remembered_job_last_seen[$job_id]'
+    fi
+  done
+}
+
+write_job_state_file() {
+  local output_file="$1"
+  local job_id
+
+  {
+    for job_id in "${!current_job_nodes[@]}"; do
+      printf '%s|%s|%s|%s|%s|%s|%s|%s\n' \
+        "$(sanitize_state_field "$job_id")" \
+        "$(sanitize_state_field "${current_job_names[$job_id]:-unknown}")" \
+        "$(sanitize_state_field "${current_job_users[$job_id]:-unknown}")" \
+        "$(sanitize_state_field "${current_job_states[$job_id]:-unknown}")" \
+        "$(sanitize_state_field "${current_job_starts[$job_id]:-unknown}")" \
+        "$(sanitize_state_field "$current_check_timestamp")" \
+        "$(sanitize_state_field "${current_job_nodes[$job_id]}")" \
+        ""
+    done
+
+    for job_id in "${!remembered_job_nodes[@]}"; do
+      [[ -z "${current_job_nodes[$job_id]:-}" ]] || continue
+      [[ -n "${remembered_job_nodes[$job_id]}" ]] || continue
+
+      printf '%s|%s|%s|%s|%s|%s|%s|%s\n' \
+        "$(sanitize_state_field "$job_id")" \
+        "$(sanitize_state_field "${remembered_job_names[$job_id]:-unknown}")" \
+        "$(sanitize_state_field "${remembered_job_users[$job_id]:-unknown}")" \
+        "$(sanitize_state_field "${remembered_job_states[$job_id]:-unknown}")" \
+        "$(sanitize_state_field "${remembered_job_starts[$job_id]:-unknown}")" \
+        "$(sanitize_state_field "${remembered_job_last_seen[$job_id]:-unknown}")" \
+        "" \
+        "$(sanitize_state_field "${remembered_job_nodes[$job_id]}")"
+    done
+  } | sort -u > "$output_file"
+}
+
 current_state_file="$(mktemp)"
+current_squeue_file="$(mktemp)"
+next_job_state_file="$(mktemp)"
 cleanup() {
-  rm -f "$current_state_file"
+  rm -f "$current_state_file" "$current_squeue_file" "$next_job_state_file"
 }
 trap cleanup EXIT
 
@@ -211,6 +336,27 @@ fi
 declare -A current_states=()
 declare -A current_partitions=()
 declare -A previous_states=()
+declare -A previous_job_ids=()
+declare -A previous_job_names=()
+declare -A previous_job_users=()
+declare -A previous_job_states=()
+declare -A previous_job_starts=()
+declare -A previous_job_last_seen=()
+declare -A previous_job_active_nodes=()
+declare -A previous_job_remembered_nodes=()
+declare -A current_job_names=()
+declare -A current_job_users=()
+declare -A current_job_states=()
+declare -A current_job_starts=()
+declare -A current_job_nodes=()
+declare -A node_current_jobs=()
+declare -A node_new_job_started=()
+declare -A remembered_job_names=()
+declare -A remembered_job_users=()
+declare -A remembered_job_states=()
+declare -A remembered_job_starts=()
+declare -A remembered_job_last_seen=()
+declare -A remembered_job_nodes=()
 had_previous_state=false
 
 while IFS=$'\t' read -r partition node state; do
@@ -248,16 +394,93 @@ if [[ "$had_previous_state" == true ]]; then
   done < "$current_state_file"
 fi
 
-cp "$current_state_file" "$STATE_FILE"
 current_check_timestamp="$(date --iso-8601=seconds)"
+
+if [[ -s "$JOB_STATE_FILE" ]]; then
+  while IFS='|' read -r job_id job_name job_user job_state job_start job_last_seen active_nodes remembered_nodes; do
+    [[ -n "$job_id" ]] || continue
+
+    previous_job_ids["$job_id"]=true
+    previous_job_names["$job_id"]="$job_name"
+    previous_job_users["$job_id"]="$job_user"
+    previous_job_states["$job_id"]="$job_state"
+    previous_job_starts["$job_id"]="$job_start"
+    previous_job_last_seen["$job_id"]="$job_last_seen"
+    previous_job_active_nodes["$job_id"]="${active_nodes:-}"
+    previous_job_remembered_nodes["$job_id"]="${remembered_nodes:-}"
+  done < "$JOB_STATE_FILE"
+fi
+
+"$SQUEUE_BIN" -p "$PARTITIONS" -h -t R -o '%i|%j|%u|%T|%S|%N' > "$current_squeue_file"
+
+while IFS='|' read -r job_id job_name job_user job_state job_start nodelist; do
+  [[ -n "$job_id" ]] || continue
+  [[ -n "$nodelist" ]] || continue
+  [[ "$nodelist" != "N/A" && "$nodelist" != "(null)" && "$nodelist" != "None" ]] || continue
+
+  while IFS= read -r node; do
+    [[ -n "$node" ]] || continue
+    [[ -n "${current_states[$node]:-}" ]] || continue
+
+    current_job_nodes["$job_id"]="$(append_csv_unique "${current_job_nodes[$job_id]:-}" "$node")"
+    node_current_jobs["$node"]="$(append_csv_unique "${node_current_jobs[$node]:-}" "$job_id")"
+  done < <(expand_nodelist "$nodelist")
+
+  [[ -n "${current_job_nodes[$job_id]:-}" ]] || continue
+  current_job_names["$job_id"]="$job_name"
+  current_job_users["$job_id"]="$job_user"
+  current_job_states["$job_id"]="$job_state"
+  current_job_starts["$job_id"]="$job_start"
+done < "$current_squeue_file"
+
+for job_id in "${!current_job_nodes[@]}"; do
+  IFS=',' read -r -a job_nodes <<< "${current_job_nodes[$job_id]}"
+  for node in "${job_nodes[@]}"; do
+    [[ -n "$node" ]] || continue
+    if ! csv_contains "${previous_job_active_nodes[$job_id]:-}" "$node"; then
+      node_new_job_started["$node"]=true
+    fi
+  done
+done
+
+for job_id in "${!previous_job_ids[@]}"; do
+  [[ -z "${current_job_nodes[$job_id]:-}" ]] || continue
+
+  remembered_nodes="${previous_job_remembered_nodes[$job_id]:-}"
+  IFS=',' read -r -a job_nodes <<< "${previous_job_active_nodes[$job_id]:-}"
+  for node in "${job_nodes[@]}"; do
+    [[ -n "$node" ]] || continue
+    remembered_nodes="$(append_csv_unique "$remembered_nodes" "$node")"
+  done
+
+  [[ -n "$remembered_nodes" ]] || continue
+  remembered_job_nodes["$job_id"]="$remembered_nodes"
+  remembered_job_names["$job_id"]="${previous_job_names[$job_id]:-unknown}"
+  remembered_job_users["$job_id"]="${previous_job_users[$job_id]:-unknown}"
+  remembered_job_states["$job_id"]="${previous_job_states[$job_id]:-unknown}"
+  remembered_job_starts["$job_id"]="${previous_job_starts[$job_id]:-unknown}"
+  remembered_job_last_seen["$job_id"]="${previous_job_last_seen[$job_id]:-unknown}"
+done
+
+for node in "${!node_new_job_started[@]}"; do
+  if ! matches_watched_state "${current_states[$node]:-}"; then
+    remove_remembered_node "$node"
+  fi
+done
+
+cp "$current_state_file" "$STATE_FILE"
 printf '%s\n' "$current_check_timestamp" > "$TIMESTAMP_FILE"
 
 if [[ "$had_previous_state" == false ]]; then
+  write_job_state_file "$next_job_state_file"
+  cp "$next_job_state_file" "$JOB_STATE_FILE"
   echo "Initialized drain logger state for partitions '$PARTITIONS'."
   exit 0
 fi
 
 if (( ${#newly_drained_nodes[@]} == 0 )); then
+  write_job_state_file "$next_job_state_file"
+  cp "$next_job_state_file" "$JOB_STATE_FILE"
   echo "No new drain events detected for partitions '$PARTITIONS'."
   exit 0
 fi
@@ -270,6 +493,15 @@ for node in "${newly_drained_nodes[@]}"; do
   reason=""
   job_id=""
   sacct_summary=""
+  remembered_job_id=""
+  remembered_summary=""
+  node_remembered_jobs=()
+
+  for remembered_job_id in "${!remembered_job_nodes[@]}"; do
+    if csv_contains "${remembered_job_nodes[$remembered_job_id]}" "$node"; then
+      node_remembered_jobs+=("$remembered_job_id")
+    fi
+  done
 
   scontrol_output="$($SCONTROL_BIN show node "$node" 2>/dev/null || true)"
   reason="$(extract_scontrol_reason "$scontrol_output")"
@@ -291,8 +523,20 @@ for node in "${newly_drained_nodes[@]}"; do
     if [[ -n "$sacct_summary" ]]; then
       printf 'sacct: %s\n' "$sacct_summary"
     fi
+    if (( ${#node_remembered_jobs[@]} > 0 )); then
+      printf 'Remembered jobs on node before drain:\n'
+      for remembered_job_id in "${node_remembered_jobs[@]}"; do
+        remembered_summary="$(format_sacct_summary "$remembered_job_id" || format_stored_job_summary "$remembered_job_id")"
+        printf '  - %s\n' "$remembered_summary"
+      done
+    fi
     printf '\n'
   } >> "$LOG_FILE"
+
+  remove_remembered_node "$node"
 done
+
+write_job_state_file "$next_job_state_file"
+cp "$next_job_state_file" "$JOB_STATE_FILE"
 
 echo "Logged ${#newly_drained_nodes[@]} new drain event(s) to '$LOG_FILE'."
