@@ -9,11 +9,19 @@ from megatron.bridge.training.config import (
 from megatron.bridge.training.gpt_step import forward_step
 from megatron.bridge.training.pretrain import pretrain
 
+# https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16/blob/main/config.json
+# Qwen uses by default 151643 vocab size, setting it to 131072 for the Nemotron tokenizer ensures most efficent utilization.
+VOCAB_SIZE = 131072
+
 
 def main() -> None:
     experiment_dir = "/results"
 
     config = qwen3_1p7b_pretrain_config()    
+    
+    # Override vocab_size
+    config.model.vocab_size = VOCAB_SIZE
+    config.tokenizer.vocab_size = VOCAB_SIZE
 
     # TODO set to reasonable value on B200
     config.train.micro_batch_size = 8
