@@ -36,6 +36,7 @@ fi
 
 export SINFO_BIN="${SINFO_BIN:-/cm/local/apps/slurm/current/bin/sinfo}"
 export SCONTROL_BIN="${SCONTROL_BIN:-/cm/local/apps/slurm/current/bin/scontrol}"
+export SQUEUE_BIN="${SQUEUE_BIN:-/cm/local/apps/slurm/current/bin/squeue}"
 export SACCT_BIN="${SACCT_BIN:-/cm/local/apps/slurm/current/bin/sacct}"
 
 set_default_from_existing_file \

@@ -6,6 +6,8 @@
 - It records a log entry only when a node newly enters a watched drain-like state such as `drain`, `drain*`, `drng`, or `drng*`.
 - For each new drain event it runs `scontrol show node <node>`, extracts `Reason=...`, and looks for `JobId=<id>`.
 - When a job id is present in the drain reason, it runs `sacct` and logs `JobID`, `JobName`, `User`, `State`, `Start`, and `End`.
+- It also snapshots running jobs from `squeue` and remembers ended jobs by node until that node either successfully starts a later job or enters a watched drain-like state.
+- When a node drains, the log includes remembered jobs that last ran on that node, so they can be considered as possible sources of invalid node state.
 - It writes persistent state and the append-only drain event log under `${XDG_STATE_HOME:-$HOME/.local/state}/soofi-cluster-watch/drain-logger` by default.
 
 ## Run manually
@@ -35,6 +37,8 @@ State transition: mix- -> drain
 Reason: Kill task failed (JobId=31752 StepId=4) [root@2026-04-08T18:59:59]
 JobId: 31752
 sacct: JobID=31752 | JobName=... | User=... | State=FAILED | Start=... | End=...
+Remembered jobs on node before drain:
+  - JobID=31740 | JobName=... | User=... | State=FAILED | Start=... | End=...
 ```
 
 ## `systemd --user` setup
@@ -63,6 +67,12 @@ systemctl --user status drain-logger.timer
 journalctl --user -u drain-logger.service -f
 ```
 
+Trigger the service manually:
+
+```bash
+systemctl --user start drain-logger.service
+```
+
 Disable or uninstall the user units:
 
 ```bash
@@ -75,7 +85,8 @@ systemctl --user reset-failed
 
 ## Notes
 
-- `run_drain_logger_with_systemd.sh` sources `~/.bashrc` and sets Slurm binary defaults for minimal `systemd --user` environments.
+- `run_drain_logger_with_systemd.sh` sources `~/.bashrc` and sets Slurm binary defaults for minimal `systemd --user` environments, including `sinfo`, `scontrol`, `squeue`, and `sacct`.
 - The shipped service assumes the repo lives at `$HOME/dev/SoofiTraining`; edit `ExecStart=` if your clone lives elsewhere.
 - The append-only event log defaults to `${XDG_STATE_HOME:-$HOME/.local/state}/soofi-cluster-watch/drain-logger/drain_events.log`.
+- Running and recently ended job/node memory defaults to `${XDG_STATE_HOME:-$HOME/.local/state}/soofi-cluster-watch/drain-logger/job_node_memory.psv`.
 - The first run creates the state file and does not backfill older drain events.

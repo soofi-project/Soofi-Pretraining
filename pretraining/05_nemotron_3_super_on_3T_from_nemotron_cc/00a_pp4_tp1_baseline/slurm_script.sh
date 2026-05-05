@@ -66,7 +66,7 @@ export NCCL_SHARP_DISABLE=1
 RUN_SCRIPT="recipe_nemotron_3_super.py"
 RESULTS_DIR_ON_HOST=/data/results/nemotron-3-super_on_3t_tokens/00a_pp4_tp1_baseline
 HF_HOME_ON_HOST=/data/cache/hf_home
-DATA_DIR_ON_HOST=/data/pretraining/20T_ende/megatron
+DATA_DIR_ON_HOST=/data/pretraining/5T_annealing_ende/megatron
 DATA_CACHE_ON_HOST=/data/cache/dataset_indices/nemotron-3-nano_on_20T
 ROOT_HOME_ON_HOST=/data/cache/root_homes_for_containers/01
 USER_HOME_ON_HOST=/data/cache/user_homes_for_containers/$USER/m-bridge_trainings
@@ -98,10 +98,10 @@ NCCL_TESTS_CONTAINER_TIME_LIMIT="00:10:00"
 NUM_RANKS=$((SLURM_NNODES * SLURM_NTASKS_PER_NODE))
 
 # NCCL environment variables
-# export TORCH_NCCL_ASYNC_ERROR_HANDLING=1
-# export NCCL_ASYNC_ERROR_HANDLING=1
-# export NCCL_DEBUG=INFO
-# export NCCL_DEBUG_SUBSYS=INIT,ENV,GRAPH
+export TORCH_NCCL_ASYNC_ERROR_HANDLING=1
+export NCCL_ASYNC_ERROR_HANDLING=1
+export NCCL_DEBUG=INFO
+export NCCL_DEBUG_SUBSYS=INIT,ENV,GRAPH
 
 # NeMo environment variables
 export HF_DATASETS_OFFLINE=1
@@ -195,7 +195,7 @@ WORLD_SIZE=$(( SLURM_NNODES * SLURM_NTASKS_PER_NODE ))
 CONTAINER_MOUNTS="${EXPERIMENT_DIR}:/results,${HF_HOME_ON_HOST}:/hf_home,${DATA_DIR_ON_HOST}:${DATA_DIR_ON_HOST},${HOME_MOUNT_SOURCE}:${HOME_MOUNT_TARGET},${DATA_CACHE_ON_HOST}:/cache/dataset_indices"
 
 SCRIPT_DIR="${PWD}"
-FIXED_DISTRIB_OPTIMIZER_FILE_ON_HOST="${SCRIPT_DIR}/distrib_optimizer.py"
+FIXED_DISTRIB_OPTIMIZER_FILE_ON_HOST="${SCRIPT_DIR}/../distrib_optimizer.py"
 
 if [ ! -f "${FIXED_DISTRIB_OPTIMIZER_FILE_ON_HOST}" ]; then
     echo "Error: ${FIXED_DISTRIB_OPTIMIZER_FILE_ON_HOST} not found."
