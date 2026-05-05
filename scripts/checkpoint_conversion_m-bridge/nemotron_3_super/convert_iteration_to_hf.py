@@ -22,14 +22,16 @@ from megatron.bridge.models.decorators import torchrun_main
 def apply_runtime_bridge_patches() -> None:
     from megatron.bridge.models.conversion.mapping_registry import MegatronMappingRegistry
     from megatron.bridge.models.conversion.model_bridge import MegatronModelBridge
-    from megatron.bridge.models.conversion.param_mapping import AutoMapping
+    from megatron.bridge.models.conversion.param_mapping import AutoMapping, MegatronParamMapping
     from megatron.bridge.models.nemotronh.nemotron_h_bridge import _MTPFlatteningMapping
+    from megatron.core import parallel_state
     from megatron.core.utils import unwrap_model
 
     if getattr(MegatronMappingRegistry, "_soofi_mtp_norm_alias_patch", False):
         return
 
     original_add_separate_layernorm_mappings = MegatronMappingRegistry._add_separate_layernorm_mappings
+    original_broadcast_from_pp_rank = MegatronParamMapping.broadcast_from_pp_rank
 
     def patched_add_separate_layernorm_mappings(self: MegatronMappingRegistry) -> None:
         original_mappings = list(self.mappings)
@@ -108,9 +110,29 @@ def apply_runtime_bridge_patches() -> None:
 
         return chunk_has_mtp_process(model_chunk)
 
+    def patched_broadcast_from_pp_rank(
+        self: MegatronParamMapping,
+        tensor: torch.Tensor | None,
+        cache_key: str | None = None,
+    ) -> torch.Tensor | None:
+        if cache_key in {"backbone.embeddings.weight", "model.embed_tokens.weight"}:
+            if parallel_state.get_pipeline_model_parallel_rank() != 0:
+                tensor = None
+
+        return original_broadcast_from_pp_rank(self, tensor, cache_key=cache_key)
+
     MegatronMappingRegistry._add_separate_layernorm_mappings = patched_add_separate_layernorm_mappings
     MegatronMappingRegistry._soofi_mtp_norm_alias_patch = True
     MegatronModelBridge._should_skip_mtp_duplicate_embedding_export = patched_should_skip_mtp_duplicate_embedding_export
+    MegatronParamMapping.broadcast_from_pp_rank = patched_broadcast_from_pp_rank
+
+
+def install_nemotron3_super_provider_alias(provider_class: type[Any]) -> None:
+    """Make older checkpoint configs load in containers that dropped this alias."""
+    import megatron.bridge.models.nemotronh.nemotron_h_provider as nemotron_h_provider
+
+    if not hasattr(nemotron_h_provider, "Nemotron3SuperProvider"):
+        nemotron_h_provider.Nemotron3SuperProvider = provider_class
 
 
 class SourceParallelismConfig(TypedDict):
@@ -349,6 +371,7 @@ def run_conversion(args: argparse.Namespace) -> None:
     )
 
     model_provider = bridge.to_megatron_provider(load_weights=False)
+    install_nemotron3_super_provider_alias(model_provider.__class__)
     model_provider.tensor_model_parallel_size = runtime_config["tensor_model_parallel_size"]
     model_provider.pipeline_model_parallel_size = runtime_config["pipeline_model_parallel_size"]
     model_provider.context_parallel_size = runtime_config["context_parallel_size"]
