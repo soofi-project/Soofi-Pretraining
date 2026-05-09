@@ -4,22 +4,27 @@
 # Run Megatron Bridge Training of Nemotron 3 Nano architecture
 # ============================================================================
 
-#SBATCH --job-name=megatron-bridge-train-nemotron-3-nano
+#SBATCH --job-name=long-context-nemotron-3-nano
 #SBATCH --partition=all
 #SBATCH --qos=critical
-#SBATCH --nodes=32
+#SBATCH --nodes=64
 #SBATCH --ntasks-per-node=8
 ##SBATCH --cpus-per-task=27
 #SBATCH --gpus-per-node=8
 #SBATCH --mem=0
-#SBATCH --output=logs/%x-%j.out.log
-#SBATCH --error=logs/%x-%j.err.log
+#SBATCH --open-mode=append
+#SBATCH --output=/data/results/logs/%x-%j.out.log
+##SBATCH --error=/data/results/logs/%x-%j.err.log
 #SBATCH --exclusive
-##SBATCH --array=0-4
+##SBATCH --array=0-2%1
+#SBATCH --nodelist=dgx-3nb-02-[04,14,24,34],dgx-3nb-03-[04,14,24,34],dgx-3nb-04-[24,34],dgx-3nb-05-[04,24,34],dgx-3nb-06-[04,14,24,34],dgx-3nb-07-[04,14,24,34],dgx-3nb-08-[04,24,34],dgx-3nb-09-[04,14,24,34],dgx-3nb-14-[04,14,24,34],dgx-3nb-15-[04,14,24,34],dgx-3nb-16-[04,14,24,34],dgx-3nb-17-[04,14,24],dgx-3nb-18-[04,14,24,34],dgx-3nb-19-[04,14,24,34],dgx-3nb-20-[04,14,24,34],dgx-3nb-21-[04,14,24,34],dgx-3nc-04-[24,34],dgx-4nb-03-[04,14,24]
 
 set -Eeuxo pipefail
 echo "Script parameters: $@"
 sinfo
+
+export ALERT_SCRIPT_DIR=$PWD
+trap 'bash "${ALERT_SCRIPT_DIR}/teams_alert.sh" "${SLURM_JOB_ID:-}" "${OUTPUT_LOG_FILE_PATH:-}" "${ERROR_LOG_FILE_PATH:-}"' ERR
 
 ########### added by ms
   # --- NVIDIA / Mellanox ---
@@ -50,20 +55,33 @@ export GLOO_SOCKET_IFNAME="bond0"
 export SLURM_CPU_BIND="none"
 ############### added by ms - end
 
+export TORCH_NCCL_TRACE_BUFFER_SIZE=10485760  # 10MB
+export TORCH_NCCL_DUMP_ON_TIMEOUT=1
+
+# New ones 
+export NCCL_IB_QPS_PER_CONNECTION=8
+export NCCL_IB_SPLIT_DATA_ON_QPS=0
+#Change those cvariables if the the RDMA intrefaces have different names!!!!!
+export NCCL_NVLS_ENABLE=1
+export NCCL_SHARP_DISABLE=0
 
 # ============================================================================
 # NOTE CHANGE BELOW NEEDED FOR YOUR SYSTEM !!!
 # ============================================================================
 
 RUN_SCRIPT="recipe_nemotron_3_nano.py"
+RUN_SCRIPT_STORE="recipe_nemotron_3_nano_${SLURM_JOB_ID}${SLURM_ARRAY_TASK_ID:+_${SLURM_ARRAY_TASK_ID}}.py"
 RESULTS_DIR_ON_HOST=/data/results/nemotron_3_nano_long_context
 HF_HOME_ON_HOST=/data/cache/hf_home
-DATA_DIR_ON_HOST=/data/otc-prod-bucket/preprocessing/preprocessed/Nemotron-CC/tokenized/megatron
-DATA_CACHE_ON_HOST=/data/cache/dataset_indices
+# DATA_DIR_ON_HOST=/data/otc-prod-bucket/preprocessing/preprocessed/Nemotron-CC/tokenized/megatron
+DATA_DIR_ON_HOST=/data/pretraining/5T_annealing_ende/megatron  # TODO
+DATA_CACHE_ON_HOST=/data/cache/dataset_indices/nemotron-3-nano_long_context
 ROOT_HOME_ON_HOST=/data/cache/root_homes_for_containers/01
 USER_HOME_ON_HOST=/data/cache/user_homes_for_containers/$USER/m-bridge_trainings
+WARMSTART_CHECKPOINT_DIR_ON_HOST="/data/results/nemotron-3-nano_annealing_on_5T/debugging_oom/checkpoints/iter_0841000"  # TODO
+WARMSTART_CHECKPOINT_DIR_IN_CONTAINER="/warmstart_checkpoint"
 
-NEMO_CONTAINER_IMAGE="/data/enroot/images/nemo-26.02.nemotron_3_super.sqsh"
+NEMO_CONTAINER_IMAGE="/data/enroot/images/nemo-26.02.sqsh"
 NCCL_CONTAINER_IMAGE="/data/enroot/images/hpc-benchmarks-25.09.sqsh"
 
 # --- Feature Toggles ---
@@ -73,16 +91,16 @@ ENABLE_NCCL_TESTS=true        # Set to false to skip NCCL performance tests
 # NOTE CHANGE ABOVE NEEDED FOR YOUR SYSTEM !!!
 # ============================================================================
 
-EXPERIMENT_DIR="${RESULTS_DIR_ON_HOST}/nemotron_3_nano_long_context_${SLURM_JOB_ID}"
-# EXPERIMENT_DIR="${RESULTS_DIR_ON_HOST}/nemotron_3_nano_3T_train_for_real"
+EXPERIMENT_DIR="${RESULTS_DIR_ON_HOST}/test_${SLURM_JOB_ID}"  # TODO
+# EXPERIMENT_DIR="${RESULTS_DIR_ON_HOST}/for_real"
 
 echo "Results under ${EXPERIMENT_DIR}"
 
 mkdir -p "${EXPERIMENT_DIR}/checkpoints"
 mkdir -p "${EXPERIMENT_DIR}/logs"
 
-install --mode=666 "${RUN_SCRIPT}" "${EXPERIMENT_DIR}/"
-install --mode=666 "$0" "${EXPERIMENT_DIR}/slurm_script.sh"
+install --mode=666 "${RUN_SCRIPT}" "${EXPERIMENT_DIR}/${RUN_SCRIPT_STORE}"
+install --mode=666 "$0" "${EXPERIMENT_DIR}/slurm_script_${SLURM_JOB_ID}${SLURM_ARRAY_TASK_ID:+_${SLURM_ARRAY_TASK_ID}}.sh"
 
 # NCCL test configuration
 NCCL_TESTS_CONTAINER_EXPERIMENT_ROOT="${EXPERIMENT_DIR}/nccl_tests/container"
@@ -130,12 +148,12 @@ export USE_MNNVL=0
 export NUM_OF_HYBRID_EP_RANKS_PER_NVLINK_DOMAIN=8
 
 # ==========================================================================
-# NCCL TESTS (Pyxis container override)
+# NCCL TESTS
 # ==========================================================================
 
 if [ "$ENABLE_NCCL_TESTS" = true ]; then
     echo "=========================================="
-    echo "Starting NCCL Tests (Pyxis)"
+    echo "Starting NCCL Tests"
     echo "=========================================="
 
     # TEST_NAME="all_reduce_perf"
@@ -143,8 +161,8 @@ if [ "$ENABLE_NCCL_TESTS" = true ]; then
     TEST_ARGS="-b 8 -f 2 -g 1 -d float -e 16GB"
 
     NCCL_TEST_LOG_FOLDER="${NCCL_TESTS_CONTAINER_EXPERIMENT_ROOT}/${NUM_RANKS}/${SLURM_JOB_ID}"
-    NCCL_TEST_OUT_LOG_FILE_PATH="${NCCL_TEST_LOG_FOLDER}/${TEST_NAME}_N${SLURM_JOB_NUM_NODES}n${NUM_RANKS}_pyxis.out.log"
-    NCCL_TEST_ERR_LOG_FILE_PATH="${NCCL_TEST_LOG_FOLDER}/${TEST_NAME}_N${SLURM_JOB_NUM_NODES}n${NUM_RANKS}_pyxis.err.log"
+    NCCL_TEST_OUT_LOG_FILE_PATH="${NCCL_TEST_LOG_FOLDER}/${TEST_NAME}_N${SLURM_JOB_NUM_NODES}n${NUM_RANKS}.out.log"
+    NCCL_TEST_ERR_LOG_FILE_PATH="${NCCL_TEST_LOG_FOLDER}/${TEST_NAME}_N${SLURM_JOB_NUM_NODES}n${NUM_RANKS}.err.log"
 
     mkdir -p "${NCCL_TEST_LOG_FOLDER}"
 
@@ -179,27 +197,54 @@ else
 fi
 
 mkdir -p "${HOME_MOUNT_SOURCE}"
+export OUTPUT_LOG_FILE_PATH="${EXPERIMENT_DIR}/logs/slurm-srun-${SLURM_JOB_ID}.out.log"
+export ERROR_LOG_FILE_PATH="${EXPERIMENT_DIR}/logs/slurm-srun-${SLURM_JOB_ID}.err.log"
+# --error="$ERROR_LOG_FILE_PATH" \
 
 MASTER_ADDR=$(scontrol show hostnames "$SLURM_JOB_NODELIST" | head -n 1)
 MASTER_PORT=$(( 15000 + SLURM_JOB_ID % 20000 ))
 WORLD_SIZE=$(( SLURM_NNODES * SLURM_NTASKS_PER_NODE ))
 
+CONTAINER_MOUNTS="${EXPERIMENT_DIR}:/results,${HF_HOME_ON_HOST}:/hf_home,${DATA_DIR_ON_HOST}:${DATA_DIR_ON_HOST},${HOME_MOUNT_SOURCE}:${HOME_MOUNT_TARGET},${DATA_CACHE_ON_HOST}:/cache/dataset_indices"
+
+if [[ -n "${WARMSTART_CHECKPOINT_DIR_ON_HOST}" ]]; then
+  if [[ ! -d "${WARMSTART_CHECKPOINT_DIR_ON_HOST}" ]]; then
+    echo "Error: warm-start checkpoint directory not found: ${WARMSTART_CHECKPOINT_DIR_ON_HOST}"
+    exit 1
+  fi
+  CONTAINER_MOUNTS="${CONTAINER_MOUNTS},${WARMSTART_CHECKPOINT_DIR_ON_HOST}:${WARMSTART_CHECKPOINT_DIR_IN_CONTAINER}:ro"
+  export WARMSTART_CHECKPOINT_DIR="${WARMSTART_CHECKPOINT_DIR_IN_CONTAINER}"
+fi
+
+# Fix for int32 overflow in consumed_train_samples in state.py
+SCRIPT_DIR="${PWD}"
+FIXED_STATE_FILE_ON_HOST="${SCRIPT_DIR}/fixed_state.py"
+
+if [ ! -f "${FIXED_STATE_FILE_ON_HOST}" ]; then
+  echo "Error: ${FIXED_STATE_FILE_ON_HOST} not found."
+  exit 1
+fi
+
+# Fix for int32 overflow in consumed_train_samples in state.py
+# mount the fixed state.py into the container to overwrite the original one used in the training script
+CONTAINER_MOUNTS="${CONTAINER_MOUNTS},${FIXED_STATE_FILE_ON_HOST}:/opt/Megatron-Bridge/src/megatron/bridge/training/state.py"
+
+# export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 
 srun --mpi=pmix \
-    --output="$EXPERIMENT_DIR/logs/slurm-srun-%j.out.log" \
-    --error="$EXPERIMENT_DIR/logs/slurm-srun-%j.err.log" \
+    --output="$OUTPUT_LOG_FILE_PATH" \
     --container-image=${NEMO_CONTAINER_IMAGE} \
-    --container-mounts=${EXPERIMENT_DIR}:/results,${HF_HOME_ON_HOST}:/hf_home,${DATA_DIR_ON_HOST}:${DATA_DIR_ON_HOST},${HOME_MOUNT_SOURCE}:${HOME_MOUNT_TARGET},${DATA_CACHE_ON_HOST}:/cache/dataset_indices \
+    --container-mounts=${CONTAINER_MOUNTS} \
     bash -lc "\
       export RANK=\$SLURM_PROCID
       export LOCAL_RANK=\$SLURM_LOCALID
       export WORLD_SIZE=$SLURM_NTASKS
       export MASTER_ADDR=${MASTER_ADDR}
       export MASTER_PORT=${MASTER_PORT}
+      export WARMSTART_CHECKPOINT_DIR=${WARMSTART_CHECKPOINT_DIR:-}
       cd /results && \
       numactl --cpunodebind=\$((SLURM_LOCALID/4)) --membind=\$((SLURM_LOCALID/4)) \
-      python ${RUN_SCRIPT}" 
-    || { echo "Training failed, check logs"; exit 1; }
+      python ${RUN_SCRIPT_STORE}"
 
 echo "=========================================="
 echo "Job completed at: $(date)"

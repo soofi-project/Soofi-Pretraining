@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """
-Nemotron-3 Nano 100B Pretraining Recipe
+Nemotron-3 Nano 100B Long Context Recipe
 """
+
 import os
 from glob import glob
 
@@ -17,22 +18,24 @@ from megatron.bridge.training.pretrain import pretrain
 
 # Debug targets: 8_192 (8× the base debug 1 024)
 # Production targets: 32_768, 65_536, 131_072, 262_144, 524_288, 1_048_576
-TARGET_SEQ_LEN = 8_192
+TARGET_SEQ_LEN = 1_048_576
 
 # Pretrained checkpoint to start from.  Set to a real path to do phase-2;
 # leave None for a from-scratch smoke-test (no useful model, just checks shapes).
-# NOTE Try only to reuse the weights, don't reuse optimizer state. Wait for feedback from Oleg. 
-PRETRAIN_CHECKPOINT_DIR = None  # e.g. "checkpoints/nemotron_3_nano_debug/..."
+# NOTE Try only to reuse the weights, don't reuse optimizer state.
+PRETRAIN_CHECKPOINT_DIR = os.getenv("WARMSTART_CHECKPOINT_DIR", None)
 
 # Phase-2 training budget.
 # tokens = TRAIN_ITERS × GBS × TARGET_SEQ_LEN
 # Adjust TRAIN_ITERS to match your token budget target.
-TRAIN_ITERS = 50
+# 100_000_000_000 tokens / (48 GBS × 1_048_576 seq_len) ≈ 1986 iters
+TRAIN_ITERS = 1986
 
 def main() -> None:
     experiment_dir = "/results"
 
     config = nemotron_3_nano_pretrain_config(enable_deepep=False)
+    # TODO should we risk it?
     apply_flex_dispatcher_backend(config.model, "hybridep")
     validate_flex_dispatcher_backend(config.model)
 
@@ -46,10 +49,10 @@ def main() -> None:
     # world_size is: TP × PP × CP = 8 × 8 × 4 = 256 GPUs
     # notice how ep does not factor into world size.
     # NOTE discuss with NVIDIA what parallelization strategy is optimal.
-    # NOTE only change cp to start with. 
+    # NOTE only change cp to start with.
     # config.model.tensor_model_parallel_size = 8   # default for LC 8
     # config.model.pipeline_model_parallel_size = 4 # default for LC 4
-    config.model.context_parallel_size = 8        # default for LC 8
+    config.model.context_parallel_size = 8  # default for LC 8
     # config.model.expert_tensor_parallelism=1,     # not mentioned in paper leave as it is.
     # config.model.expert_model_parallel_size = 8   # default for LC 8
     # config.model.sequence_parallel = True
@@ -62,7 +65,7 @@ def main() -> None:
     config.dataset.pin_memory = False
     config.dataset.persistent_workers = False
     config.dataset.mmap_bin_files = True
-    
+
     # =========================================================================
     # Long-context sequence length
     # =========================================================================
@@ -73,17 +76,17 @@ def main() -> None:
     config.train.micro_batch_size = 1
 
     config.train.train_iters = TRAIN_ITERS
-    config.train.eval_interval = 1000
+    config.train.eval_interval = TRAIN_ITERS // 4
     config.train.eval_iters = 4
 
     # =========================================================================
     # Phase-2 optimizer — paper long-context CPT setting
     # =========================================================================
     config.scheduler.lr_decay_style = "constant"
-    config.scheduler.lr_warmup_iters = 0
+    config.scheduler.lr_warmup_iters = 0  # TODO try out 0, 50, 100, 200
     config.scheduler.lr_decay_iters = TRAIN_ITERS
     config.optimizer.lr = 1e-5
-    config.optimizer.min_lr = 1e-5
+    config.optimizer.min_lr = 1e-5  # TODO 1e-7 ?
 
     # === Logging ===
     config.logger = LoggerConfig(
@@ -95,11 +98,11 @@ def main() -> None:
         log_world_size_to_tensorboard=True,
         log_runtime_to_tensorboard=True,
         log_validation_ppl_to_tensorboard=True,
-        timing_log_level=0,
+        timing_log_level=2,
         tensorboard_dir=f"{experiment_dir}/logs/tensorboard",
         wandb_entity="soofi-exchange",
-        wandb_project="pretrain-nemotron-3",
-        wandb_exp_name=f"{os.getenv("SLURM_JOB_ID", "0")}_pretrain-on-3T",
+        wandb_project="pretrain-nemotron-3_long_context_test",  # TODO remove _long_context_test suffix for real run
+        wandb_exp_name=f"{os.getenv("SLURM_JOB_ID", "0")}_long_context",
         wandb_save_dir=f"{experiment_dir}/logs",
     )
 
@@ -108,23 +111,19 @@ def main() -> None:
     # =========================================================================
     # Load the pretrained model; disable save for quick smoke-tests.
     # TODO enable checkpoint loading and saving once the recipe is working; adjust the load path to match your setup.
-    # config.checkpoint.pretrained_checkpoint = PRETRAIN_CHECKPOINT_DIR
+    config.checkpoint.pretrained_checkpoint = PRETRAIN_CHECKPOINT_DIR
     config.checkpoint.save = f"{experiment_dir}/checkpoints"
-    config.checkpoint.save_interval = 500
+    config.checkpoint.save_interval = 500  # TODO higher interval?
 
     # === Dataset ===
-    # TODO point to long context pretraining data
-    # NOTE mix long and short sequences 
-    datadir = "/data/otc-prod-bucket/preprocessing/preprocessed/Nemotron-CC/tokenized/megatron"
+    datadir = "/data/pretraining/5T_annealing_ende/megatron"  # TODO
     datasets = list(map(lambda x: x[:-4], glob(f"{datadir}/*.bin")))
     config.dataset.blend = [datasets, None]
 
-    # TODO test additional optimization flags
-    # config.model.moe_router_force_load_balancing = True
     # config.model.cuda_graph_impl = "transformer_engine"
     # config.model.cuda_graph_scope = ["mamba", "attn"]
 
-    # Store training configuration 
+    # Store training configuration
     rank = int(os.environ.get("RANK", "0"))
     if rank == 0:
         config.to_yaml(f"{experiment_dir}/config.yaml")
