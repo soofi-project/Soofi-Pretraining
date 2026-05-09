@@ -16,9 +16,9 @@
 #SBATCH --output=/data/results/logs/%x-%j.out.log
 ##SBATCH --error=/data/results/logs/%x-%j.err.log
 #SBATCH --exclusive
-#SBATCH --array=0-2%1
+##SBATCH --array=0-2%1
 ##SBATCH --exclude=
-#SBATCH --nodelist=dgx-3nb-02-[04,14,24,34],dgx-3nb-03-[04,14,24,34],dgx-3nb-04-[04,14,24,34],dgx-3nb-05-[04,24,34],dgx-3nb-06-[04,14,34],dgx-3nb-07-[04,14,24,34],dgx-3nb-08-[04,24,34],dgx-3nb-09-[04,14,24,34],dgx-3nb-14-[04,14,24,34],dgx-3nb-15-[04,14,24,34],dgx-3nb-16-[04,14,24,34],dgx-3nb-17-[04,14,24,34],dgx-3nb-18-[04,14,24,34],dgx-3nb-19-[04,14,24,34],dgx-3nb-20-14,dgx-3nb-21-[04,14,34],dgx-3nc-04-[24,34],dgx-3nd-02-04,dgx-3nd-03-34,dgx-3nd-14-34,dgx-3nd-18-24,dgx-4nb-03-04
+#SBATCH --nodelist=dgx-3nb-02-[04,14,24,34],dgx-3nb-03-[04,14,24,34],dgx-3nb-04-[24,34],dgx-3nb-05-[04,24,34],dgx-3nb-06-[04,14,24,34],dgx-3nb-07-[04,14,24,34],dgx-3nb-08-[04,24,34],dgx-3nb-09-[04,14,24,34],dgx-3nb-14-[04,14,24,34],dgx-3nb-15-[04,14,24,34],dgx-3nb-16-[04,14,24,34],dgx-3nb-17-[04,14,24],dgx-3nb-18-[04,14,24,34],dgx-3nb-19-[04,14,24,34],dgx-3nb-20-[04,14,24,34],dgx-3nb-21-[04,14,24,34],dgx-3nc-04-[24,34],dgx-4nb-03-[04,14,24]
 
 set -Eeuxo pipefail
 echo "Script parameters: $@"
@@ -63,8 +63,8 @@ export TORCH_NCCL_DUMP_ON_TIMEOUT=1
 export NCCL_IB_QPS_PER_CONNECTION=8
 export NCCL_IB_SPLIT_DATA_ON_QPS=0
 #Change those cvariables if the the RDMA intrefaces have different names!!!!!
-export NCCL_NVLS_ENABLE=0
-export NCCL_SHARP_DISABLE=1
+export NCCL_NVLS_ENABLE=1
+export NCCL_SHARP_DISABLE=0
 
 # ============================================================================
 # NOTE CHANGE BELOW NEEDED FOR YOUR SYSTEM !!!
@@ -229,6 +229,8 @@ fi
 # Fix for int32 overflow in consumed_train_samples in state.py
 # mount the fixed state.py into the container to overwrite the original one used in the training script
 CONTAINER_MOUNTS="${CONTAINER_MOUNTS},${FIXED_STATE_FILE_ON_HOST}:/opt/Megatron-Bridge/src/megatron/bridge/training/state.py"
+
+# export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 
 srun --mpi=pmix \
     --output="$OUTPUT_LOG_FILE_PATH" \
