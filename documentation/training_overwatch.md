@@ -54,6 +54,7 @@
 3. Reshedule the job if necessary:
   - Before restarting, copy the content of the previous run's script and config files over the files in SoofiTraining. This ensures that local changes of the person who ran it lastly are not lost and that the same setup is run again.
   - Reschedule the job via `sbatch slurm_script.sh` in the corresponding pretraining subdirectory.
+  - If the nodelist was changed, update it in `/data/results/mission_control/node_watch_list.txt` as well to ensure that the correct nodes are monitored.
 
 ### Fixing drain issues ourselves
 
