@@ -78,7 +78,7 @@ DATA_DIR_ON_HOST=/data/pretraining/5T_annealing_ende/megatron  # TODO
 DATA_CACHE_ON_HOST=/data/cache/dataset_indices/nemotron-3-nano_long_context
 ROOT_HOME_ON_HOST=/data/cache/root_homes_for_containers/01
 USER_HOME_ON_HOST=/data/cache/user_homes_for_containers/$USER/m-bridge_trainings
-WARMSTART_CHECKPOINT_DIR_ON_HOST="/data/results/nemotron-3-nano_annealing_on_5T/debugging_oom/checkpoints/iter_0841000"  # TODO
+WARMSTART_CHECKPOINT_DIR_ON_HOST="/data/results/nemotron-3-nano_annealing_on_5T/the-big-run-4/checkpoints/iter_0993410"
 WARMSTART_CHECKPOINT_DIR_IN_CONTAINER="/warmstart_checkpoint"
 
 NEMO_CONTAINER_IMAGE="/data/enroot/images/nemo-26.02.sqsh"
@@ -92,7 +92,7 @@ ENABLE_NCCL_TESTS=true        # Set to false to skip NCCL performance tests
 # ============================================================================
 
 EXPERIMENT_DIR="${RESULTS_DIR_ON_HOST}/test_${SLURM_JOB_ID}"  # TODO
-# EXPERIMENT_DIR="${RESULTS_DIR_ON_HOST}/for_real"
+# EXPERIMENT_DIR="${RESULTS_DIR_ON_HOST}/the-big-run-4"  # TODO
 
 echo "Results under ${EXPERIMENT_DIR}"
 
