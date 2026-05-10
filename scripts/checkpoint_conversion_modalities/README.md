@@ -50,6 +50,11 @@ Schedule all newly finished checkpoints:
 bash scripts/checkpoint_conversion_modalities/schedule_hf_conversions.sh \
   /data/results/modalities/modalities-run-on-3T \
   /data/results/hf_exports/modalities-8B-run-on-1T
+
+bash schedule_hf_conversions.sh \
+  /data/results/modalities/modalities-8B-run-on-20T_chunk_reorder \
+  /data/results/hf_exports/modalities-8B-run-on-20T_reordered_data \
+  $SOOFI_REPO/pretraining/10_llama_3_8b_on_20T/soofi_llama3_8b_32nodes.yaml
 ```
 
 Schedule all newly finished checkpoints with an explicit Slurm binary path:
@@ -76,8 +81,8 @@ Install the units:
 
 ```bash
 mkdir -p ~/.config/systemd/user
-cp /home/timm.ruland/dev/SoofiTraining/scripts/checkpoint_conversion_modalities/checkpoint-conversion-modalities.service ~/.config/systemd/user/
-cp /home/timm.ruland/dev/SoofiTraining/scripts/checkpoint_conversion_modalities/checkpoint-conversion-modalities.timer ~/.config/systemd/user/
+cp "$SOOFI_REPO/scripts/checkpoint_conversion_modalities/checkpoint-conversion-modalities.service" ~/.config/systemd/user/
+cp "$SOOFI_REPO/scripts/checkpoint_conversion_modalities/checkpoint-conversion-modalities.timer" ~/.config/systemd/user/
 systemctl --user daemon-reload
 ```
 

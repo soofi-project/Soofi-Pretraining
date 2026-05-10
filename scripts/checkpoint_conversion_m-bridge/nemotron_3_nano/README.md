@@ -12,6 +12,12 @@ sbatch convert_iteration_to_hf.sh \
   /data/results/hf_exports/nemotron-3-nano/20T-training_4 \
   794728 \
   nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16
+
+sbatch convert_iteration_to_hf.sh \
+  /data/results/nemotron-3-nano_annealing_on_5T/the-big-run-4/checkpoints \
+  /data/results/hf_exports/nemotron-3-nano/5T-annealing \
+  993410 \
+  nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16
 ```
 
 ## Scheduling regular conversions with cron:

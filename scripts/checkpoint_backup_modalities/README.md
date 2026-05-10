@@ -55,8 +55,8 @@ Install the units:
 
 ```bash
 mkdir -p ~/.config/systemd/user
-cp /home/timm.ruland/dev/SoofiTraining/scripts/checkpoint_backup_modalities/checkpoint-backup-modalities.service ~/.config/systemd/user/
-cp /home/timm.ruland/dev/SoofiTraining/scripts/checkpoint_backup_modalities/checkpoint-backup-modalities.timer ~/.config/systemd/user/
+cp "$SOOFI_REPO/scripts/checkpoint_backup_modalities/checkpoint-backup-modalities.service" ~/.config/systemd/user/
+cp "$SOOFI_REPO/scripts/checkpoint_backup_modalities/checkpoint-backup-modalities.timer" ~/.config/systemd/user/
 systemctl --user daemon-reload
 ```
 

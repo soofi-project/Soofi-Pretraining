@@ -19,6 +19,11 @@ sbatch backup_iteration_to_s3.sh \
   /data/results/nemotron-3-nano_on_20T_tokens/the-big-run-4/checkpoints \
   otc-s3:soofi/checkpoints/bridge/nano_on_20T_4 \
   794728
+
+sbatch backup_iteration_to_s3.sh \
+  /data/results/nemotron-3-nano_annealing_on_5T/the-big-run-4/checkpoints \
+  otc-s3:soofi/checkpoints/bridge/nano_on_5t_annealing \
+  993410
 ```
 
 ## Schedule regular backups
