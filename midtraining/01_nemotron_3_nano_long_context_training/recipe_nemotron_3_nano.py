@@ -119,6 +119,12 @@ def main() -> None:
     datadir = "/data/pretraining/5T_annealing_ende/megatron"  # TODO
     datasets = list(map(lambda x: x[:-4], glob(f"{datadir}/*.bin")))
     config.dataset.blend = [datasets, None]
+    # Test for a bit more than 100M tokens which is about 0.005% of 100B tokens
+    config.dataset.split = "99.9998,0.005,0"  # TODO is this correct?
+    # config.dataset.dataloader_type = "cyclic"
+
+    dataset_cache_path = "/cache/dataset_indices"
+    config.dataset.path_to_cache = dataset_cache_path
 
     # config.model.cuda_graph_impl = "transformer_engine"
     # config.model.cuda_graph_scope = ["mamba", "attn"]
