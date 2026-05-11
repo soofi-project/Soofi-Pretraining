@@ -24,6 +24,7 @@ from megatron.bridge.training.gpt_step import forward_step
 from megatron.bridge.training.pretrain import pretrain
 from megatron.bridge.training.mixed_precision import (
     nemotron_3_super_bf16_with_nvfp4_mixed,
+    bf16_with_mxfp8_mixed
 )
 
 
@@ -63,7 +64,15 @@ def main() -> None:
 
     # === Precision ===
     # Nemotron Super BF16 with NVFP4 + Gradient Reduction in BF16
-    config.mixed_precision = nemotron_3_super_bf16_with_nvfp4_mixed()
+    # config.mixed_precision = nemotron_3_super_bf16_with_nvfp4_mixed()
+    precision = "mxfp8"
+    if precision == "nvfp4":
+        config.mixed_precision = nemotron_3_super_bf16_with_nvfp4_mixed()
+    elif precision == "mxfp8":
+        config.mixed_precision = bf16_with_mxfp8_mixed()
+    else:
+        raise ValueError(f"Unsupported precision: {precision}")
+
     config.mixed_precision.grad_reduce_in_fp32 = False
     config.ddp.grad_reduce_in_fp32 = False
     config.optimizer.use_precision_aware_optimizer = (
