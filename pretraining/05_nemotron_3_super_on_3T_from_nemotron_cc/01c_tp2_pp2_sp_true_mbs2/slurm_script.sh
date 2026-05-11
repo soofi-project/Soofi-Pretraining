@@ -55,7 +55,7 @@ export NCCL_IB_QPS_PER_CONNECTION=8
 export NCCL_IB_SPLIT_DATA_ON_QPS=0
 #Change those cvariables if the the RDMA intrefaces have different names!!!!!
 export NCCL_NVLS_ENABLE=0
-export NCCL_SHARP_DISABLE=1
+export NCCL_SHARP_DISABLE=0
 ############### added by ms - end
 
 export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
