@@ -125,6 +125,10 @@ def main() -> None:
     config.train.manual_gc_eval = 101
     config.train.manual_gc_interval = 101
 
+    forced_load_balancing = False
+    config.model.moe_router_force_load_balancing = forced_load_balancing
+
+
     # === Dataset ===
     datadir = "/data/pretraining/5T_annealing_ende/megatron"
     datasets = sorted(list(map(lambda x: x[:-4], glob(f"{datadir}/*.bin"))))[:20]
