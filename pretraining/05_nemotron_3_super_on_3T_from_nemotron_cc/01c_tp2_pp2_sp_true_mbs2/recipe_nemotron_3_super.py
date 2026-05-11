@@ -153,7 +153,7 @@ def main() -> None:
         tensorboard_dir=f"{experiment_dir}/logs/tensorboard",
         wandb_entity="soofi-exchange",
         wandb_project="pretrain-nemotron-3-super-on-3T",
-        wandb_exp_name=f"{os.getenv('SLURM_JOB_ID', '0')}_{os.getenv('SLURM_JOB_NUM_NODES', '0')}nodes_{pp_degree}pp_tp{config.model.tensor_model_parallel_size}_mbs2",
+        wandb_exp_name=f"{os.getenv('SLURM_JOB_ID', '0')}_{os.getenv('SLURM_JOB_NUM_NODES', '0')}nodes_{pp_degree}pp_tp{config.model.tensor_model_parallel_size}_mbs2_precision_{precision}_cuda_graph_forced_load_balancing_{forced_load_balancing}",
         wandb_save_dir=f"{experiment_dir}/logs",
         throughput_window_size=10,
     )
