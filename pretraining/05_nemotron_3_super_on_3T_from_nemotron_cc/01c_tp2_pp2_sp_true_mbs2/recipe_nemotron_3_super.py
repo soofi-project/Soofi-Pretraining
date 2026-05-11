@@ -92,8 +92,8 @@ def main() -> None:
     )
 
     config.model.recompute_granularity = "selective"
-    config.model.recompute_modules = ["layernorm", "core_attn"]
-    # config.model.recompute_modules = ["layernorm", "core_attn", "moe_act"]
+    # config.model.recompute_modules = ["layernorm", "core_attn"]
+    config.model.recompute_modules = ["layernorm", "core_attn", "moe_act"]
 
     # === DDP ===
     # Keep runtime gradient health checks enabled while evaluating these runs.
