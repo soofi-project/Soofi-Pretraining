@@ -81,8 +81,8 @@ def main() -> None:
 
     # === Compute Optimizations ===
     # CUDA graphs for attention, Mamba, and MoE router/preprocessing stages
-    # config.model.cuda_graph_impl = "transformer_engine"
-    # config.model.cuda_graph_scope = ["attn", "mamba", "moe_router", "moe_preprocess"]
+    config.model.cuda_graph_impl = "transformer_engine"
+    config.model.cuda_graph_scope = ["attn", "mamba", "moe_router", "moe_preprocess"]
     config.model.moe_router_fusion = True  # fused router kernel
     config.model.apply_rope_fusion = True  # fused RoPE kernel
     config.model.cross_entropy_fusion_impl = "te"  # TE fused cross-entropy
@@ -90,6 +90,10 @@ def main() -> None:
         tp_comm_overlap=False,
         overlap_param_gather_with_optimizer_step=False,  # requires VPP when True
     )
+
+    config.model.recompute_granularity = "selective"
+    config.model.recompute_modules = ["layernorm", "core_attn"]
+    # config.model.recompute_modules = ["layernorm", "core_attn", "moe_act"]
 
     # === DDP ===
     # Keep runtime gradient health checks enabled while evaluating these runs.
