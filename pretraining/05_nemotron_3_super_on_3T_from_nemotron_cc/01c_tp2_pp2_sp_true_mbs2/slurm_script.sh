@@ -58,6 +58,7 @@ export NCCL_NVLS_ENABLE=0
 export NCCL_SHARP_DISABLE=1
 ############### added by ms - end
 
+export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 
 # ============================================================================
 # NOTE CHANGE BELOW NEEDED FOR YOUR SYSTEM !!!
