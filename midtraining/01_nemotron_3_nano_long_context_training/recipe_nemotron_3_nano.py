@@ -79,6 +79,10 @@ def main() -> None:
     config.train.eval_interval = TRAIN_ITERS // 4
     config.train.eval_iters = 4
 
+    # Long sequences can cause dataloader workers to OOM when creating attention masks.
+    config.dataset.create_attention_mask = False
+    config.dataset.skip_getting_attention_mask_from_dataset = True
+
     # =========================================================================
     # Phase-2 optimizer — paper long-context CPT setting
     # =========================================================================
