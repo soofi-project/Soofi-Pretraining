@@ -52,7 +52,7 @@ def main() -> None:
     # NOTE only change cp to start with.
     # config.model.tensor_model_parallel_size = 8   # default for LC 8
     # config.model.pipeline_model_parallel_size = 4 # default for LC 4
-    config.model.context_parallel_size = 8  # default for LC 8
+    config.model.context_parallel_size = 16  # default for LC 8
     # config.model.expert_tensor_parallelism=1,     # not mentioned in paper leave as it is.
     # config.model.expert_model_parallel_size = 8   # default for LC 8
     # config.model.sequence_parallel = True
@@ -61,10 +61,15 @@ def main() -> None:
 
     # Long sequences can exhaust host RAM or /dev/shm in dataloader workers before
     # the model forward starts. Keep loader state minimal until the run is stable.
-    config.dataset.num_workers = 0
-    config.dataset.pin_memory = False
-    config.dataset.persistent_workers = False
-    config.dataset.mmap_bin_files = True
+    # config.dataset.num_workers = 0
+    # config.dataset.pin_memory = False
+    # config.dataset.persistent_workers = False
+    # config.dataset.mmap_bin_files = True
+
+    # GPTDataet creates attention masks in the dataloader by default, but for long sequences this can cause OOMs.
+    # Since we do not use them in the model forward, we can disable their creation to save memory.
+    config.dataset.create_attention_mask = False
+    config.dataset.skip_getting_attention_mask_from_dataset = True
 
     # =========================================================================
     # Long-context sequence length
