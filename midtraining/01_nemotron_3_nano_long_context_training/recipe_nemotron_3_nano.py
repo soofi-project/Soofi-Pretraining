@@ -45,11 +45,6 @@ def main() -> None:
     # Paper: https://arxiv.org/pdf/2512.20848
     # Sec: 2.5. Long-Context Extension
     # Based on Paper https://arxiv.org/pdf/2603.07685
-    # megatron core uses parallel folding, e.g. separate parallelism groups for attention and MoE layers.
-    # world_size is: TP × PP × CP = 8 × 8 × 4 = 256 GPUs
-    # notice how ep does not factor into world size.
-    # NOTE discuss with NVIDIA what parallelization strategy is optimal.
-    # NOTE only change cp to start with.
     # config.model.tensor_model_parallel_size = 8   # default for LC 8
     # config.model.pipeline_model_parallel_size = 4 # default for LC 4
     config.model.context_parallel_size = 16  # default for LC 8
@@ -121,8 +116,15 @@ def main() -> None:
     # Load the pretrained model; disable save for quick smoke-tests.
     # TODO enable checkpoint loading and saving once the recipe is working; adjust the load path to match your setup.
     config.checkpoint.pretrained_checkpoint = PRETRAIN_CHECKPOINT_DIR
-    config.checkpoint.save = f"{experiment_dir}/checkpoints"
-    config.checkpoint.save_interval = 500  # TODO higher interval?
+    checkpoint_dir = f"{experiment_dir}/checkpoints"
+    config.checkpoint.save = checkpoint_dir
+    config.checkpoint.load = checkpoint_dir
+    config.checkpoint.save_interval = 500
+    # TODO: We do not want to reuse optimizer state for long context, so do we need to set these when using a pretrained checkpoint?
+    # config.checkpoint.load_optim = False
+    # config.checkpoint.load_rng = False
+    # NOTE reshardable checkpointing is buggy! Do not use!
+    config.checkpoint.dist_ckpt_optim_fully_reshardable = False
 
     # === Dataset ===
     datadir = "/data/pretraining/5T_annealing_ende/megatron"  # TODO
