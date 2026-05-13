@@ -72,7 +72,8 @@ DATA_CACHE_ON_HOST=/data/cache/dataset_indices/nemotron-3-nano_on_20T
 ROOT_HOME_ON_HOST=/data/cache/root_homes_for_containers/01
 USER_HOME_ON_HOST=/data/cache/user_homes_for_containers/$USER/m-bridge_trainings
 
-NEMO_CONTAINER_IMAGE="/data/enroot/images/nemo-26.02.nemotron_3_super.sqsh"
+NEMO_CONTAINER_IMAGE="/data/enroot/images/nemo-26.04.sqsh"
+# NEMO_CONTAINER_IMAGE="/data/enroot/images/nemo-26.02.nemotron_3_super.sqsh"
 NCCL_CONTAINER_IMAGE="/data/enroot/images/hpc-benchmarks-26.02.sqsh"
 
 # --- Feature Toggles ---
@@ -210,6 +211,7 @@ srun --mpi=pmix \
     --output="$EXPERIMENT_DIR/logs/slurm-srun-%j.out.log" \
     --container-image=${NEMO_CONTAINER_IMAGE} \
     --container-mounts=${CONTAINER_MOUNTS} \
+    --container-writable \
     bash -lc "\
       export RANK=\$SLURM_PROCID
       export LOCAL_RANK=\$SLURM_LOCALID
