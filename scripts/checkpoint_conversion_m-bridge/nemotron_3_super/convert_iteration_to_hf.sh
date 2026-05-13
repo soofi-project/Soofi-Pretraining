@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 #SBATCH --job-name=convert-super-to-hf
-#SBATCH --partition=dev
+#SBATCH --partition=all
 #SBATCH --qos=normal
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
@@ -69,7 +69,7 @@ Arguments:
 
 Environment variables:
   NEMO_CONTAINER_IMAGE   Container image used for conversion.
-                         Default: /data/enroot/images/nemo-26.02.nemotron_3_super.sqsh
+                         Default: /data/enroot/images/nemo-26.04.sqsh
   SRUN_BIN               Path to the `srun` binary.
                          Default: first existing path from common Slurm locations,
                          otherwise `srun`
@@ -78,12 +78,13 @@ Environment variables:
   HF_MODEL_ID            Default HF model id if not passed as the 4th argument.
   STRICT_EXPORT          Set to true to pass --strict to the converter.
   TORCHRUN_NPROC_PER_NODE Number of local ranks to launch. Default: 8
-  TP_SIZE                Optional tensor parallel override.
-  PP_SIZE                Optional pipeline parallel override. Default: inferred from checkpoint
-  CP_SIZE                Optional context parallel override. Default: 1
-  EP_SIZE                Optional expert parallel override.
-  ETP_SIZE               Optional expert tensor parallel override.
+  TP_SIZE                Runtime tensor parallel override. Default: 2
+  PP_SIZE                Runtime pipeline parallel override. Default: 2
+  CP_SIZE                Runtime context parallel override. Default: 1
+  EP_SIZE                Runtime expert parallel override. Default: 2
+  ETP_SIZE               Runtime expert tensor parallel override. Default: 1
   SEQUENCE_PARALLEL      One of: auto, true, false. Default: auto
+  MASTER_PORT            Torchrun master port. Default: 29501
 USAGE
 }
 
@@ -136,7 +137,8 @@ set_default_from_existing_file \
   /etc/slurm/slurmdbd.conf \
   /etc/slurm-llnl/slurmdbd.conf || true
 
-HOST_SCRIPT_DIR="$PWD"
+REPO_ROOT="${SOOFI_REPO:-${SLURM_SUBMIT_DIR:-$PWD}}"
+HOST_SCRIPT_DIR="${REPO_ROOT}/scripts/checkpoint_conversion_m-bridge/nemotron_3_super"
 CONTAINER_SCRIPT_DIR="/workspace/checkpoint_conversion_m-bridge"
 CONVERTER_SCRIPT="${CONTAINER_SCRIPT_DIR}/convert_iteration_to_hf.py"
 NEMO_CONTAINER_IMAGE="${NEMO_CONTAINER_IMAGE:-/data/enroot/images/nemo-26.04.sqsh}"
@@ -144,13 +146,19 @@ HF_HOME_ON_HOST="${HF_HOME_ON_HOST:-/data/cache/hf_home}"
 USER_HOME_ON_HOST="/data/cache/user_homes_for_containers/$USER/m-bridge_hf_conversion"
 STRICT_EXPORT="${STRICT_EXPORT:-false}"
 TORCHRUN_NPROC_PER_NODE="${TORCHRUN_NPROC_PER_NODE:-8}"
-TP_SIZE="${TP_SIZE:-}"
-PP_SIZE="${PP_SIZE:-}"
+TP_SIZE="${TP_SIZE:-2}"
+PP_SIZE="${PP_SIZE:-2}"
 CP_SIZE="${CP_SIZE:-1}"
-EP_SIZE="${EP_SIZE:-}"
-ETP_SIZE="${ETP_SIZE:-}"
+EP_SIZE="${EP_SIZE:-2}"
+ETP_SIZE="${ETP_SIZE:-1}"
 SEQUENCE_PARALLEL="${SEQUENCE_PARALLEL:-auto}"
 MASTER_PORT="${MASTER_PORT:-29501}"
+
+if [[ ! -f "${HOST_SCRIPT_DIR}/convert_iteration_to_hf.py" ]]; then
+  echo "Error: converter script not found: ${HOST_SCRIPT_DIR}/convert_iteration_to_hf.py" >&2
+  echo "Set SOOFI_REPO to the repo root or submit from the repo root." >&2
+  exit 1
+fi
 
 mkdir -p "$OUTPUT_PATH" "$HF_HOME_ON_HOST" "$USER_HOME_ON_HOST"
 
@@ -169,8 +177,16 @@ CONVERTER_ARGS=(
   "$ITERATION"
   --hf-model-id
   "$HF_MODEL_ID_ARG"
+  --tp
+  "$TP_SIZE"
+  --pp
+  "$PP_SIZE"
   --cp
   "$CP_SIZE"
+  --ep
+  "$EP_SIZE"
+  --etp
+  "$ETP_SIZE"
   --sequence-parallel
   "$SEQUENCE_PARALLEL"
 )
@@ -178,34 +194,23 @@ CONVERTER_ARGS=(
 if [[ "$STRICT_EXPORT" == "true" ]]; then
   CONVERTER_ARGS+=(--strict)
 fi
-if [[ -n "$TP_SIZE" ]]; then
-  CONVERTER_ARGS+=(--tp "$TP_SIZE")
-fi
-if [[ -n "$PP_SIZE" ]]; then
-  CONVERTER_ARGS+=(--pp "$PP_SIZE")
-fi
-if [[ -n "$EP_SIZE" ]]; then
-  CONVERTER_ARGS+=(--ep "$EP_SIZE")
-fi
-if [[ -n "$ETP_SIZE" ]]; then
-  CONVERTER_ARGS+=(--etp "$ETP_SIZE")
-fi
 
 export HF_HOME=/hf_home
 export CUDA_DEVICE_MAX_CONNECTIONS="${CUDA_DEVICE_MAX_CONNECTIONS:-1}"
-
-echo "Submitting single-node conversion for iteration $ITERATION"
-echo "Input root:    $INPUT_PATH"
-echo "Output root:   $OUTPUT_PATH"
-echo "HF model id:   $HF_MODEL_ID_ARG"
-echo "Local ranks:   $TORCHRUN_NPROC_PER_NODE"
-echo "srun binary:   $SRUN_BIN"
-echo "Overrides:     TP=${TP_SIZE:-auto} PP=${PP_SIZE:-auto} CP=$CP_SIZE EP=${EP_SIZE:-auto} ETP=${ETP_SIZE:-auto} SP=$SEQUENCE_PARALLEL"
+echo "Submitting distributed AutoBridge conversion for iteration $ITERATION"
+echo "Input root:       $INPUT_PATH"
+echo "Output root:      $OUTPUT_PATH"
+echo "HF model id:      $HF_MODEL_ID_ARG"
+echo "Container:        $NEMO_CONTAINER_IMAGE"
+echo "srun binary:      $SRUN_BIN"
+echo "Local ranks:      $TORCHRUN_NPROC_PER_NODE"
+echo "Runtime layout:   TP=$TP_SIZE PP=$PP_SIZE CP=$CP_SIZE EP=$EP_SIZE ETP=$ETP_SIZE SP=$SEQUENCE_PARALLEL"
 
 "$SRUN_BIN" \
   --ntasks=1 \
   --container-image="$NEMO_CONTAINER_IMAGE" \
   --container-mounts="$(IFS=,; echo "${MOUNTS[*]}")" \
+  --container-writable \
   bash -lc "cd ${CONTAINER_SCRIPT_DIR} && torchrun --standalone --nnodes=1 --nproc_per_node=${TORCHRUN_NPROC_PER_NODE} --master_port=${MASTER_PORT} ${CONVERTER_ARGS[*]}"
 
 printf -v ITERATION_PADDED "%07d" "$ITERATION"
