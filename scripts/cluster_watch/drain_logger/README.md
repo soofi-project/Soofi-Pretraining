@@ -25,6 +25,16 @@ LOG_FILE="$HOME/drain-events.log" \
 bash "$SOOFI_REPO/scripts/cluster_watch/drain_logger/watch_drain_reasons.sh"
 ```
 
+Enable optional auto-undrain:
+
+```bash
+AUTO_UNDRAIN_ENABLED=true \
+AUTO_UNDRAIN_STATE_FILE="$HOME/.local/state/soofi-cluster-watch/drain-logger/auto_undrain_state.psv" \
+bash "$SOOFI_REPO/scripts/cluster_watch/drain_logger/watch_drain_reasons.sh"
+```
+
+When auto-undrain is enabled, the watcher runs `sudo scontrol update "NodeName=<node>" State=RESUME` for newly drained nodes unless that node has been temporarily blocked. A node is blocked after it re-enters a watched drain-like state in each of the next two service activations after an auto-undrain. The block is lifted only after the node is observed outside the watched drain-like states for two later activations.
+
 ## Log format
 
 Each detected transition appends a block like:
@@ -89,4 +99,7 @@ systemctl --user reset-failed
 - The shipped service assumes the repo lives at `$HOME/dev/SoofiTraining`; edit `ExecStart=` if your clone lives elsewhere.
 - The append-only event log defaults to `${XDG_STATE_HOME:-$HOME/.local/state}/soofi-cluster-watch/drain-logger/drain_events.log`.
 - Running and recently ended job/node memory defaults to `${XDG_STATE_HOME:-$HOME/.local/state}/soofi-cluster-watch/drain-logger/job_node_memory.psv`.
+- Auto-undrain is off by default. Set `AUTO_UNDRAIN_ENABLED=true` to enable it.
+- Auto-undrain state defaults to `${XDG_STATE_HOME:-$HOME/.local/state}/soofi-cluster-watch/drain-logger/auto_undrain_state.psv`.
+- Override the `sudo` binary with `AUTO_UNDRAIN_SUDO_BIN` if your environment needs a non-default path.
 - The first run creates the state file and does not backfill older drain events.

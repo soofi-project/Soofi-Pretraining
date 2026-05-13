@@ -6,4 +6,5 @@ After=network-online.target
 [Service]
 Type=oneshot
 WorkingDirectory=%h/dev/SoofiTraining
+Environment=AUTO_UNDRAIN_ENABLED=true
 ExecStart=%h/dev/SoofiTraining/scripts/cluster_watch/drain_logger/run_drain_logger_with_systemd.sh

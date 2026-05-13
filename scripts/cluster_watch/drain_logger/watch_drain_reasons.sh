@@ -39,12 +39,27 @@ Environment variables:
                      Default: `<STATE_DIR>/drain_events.log`
   WATCH_STATES_CSV   Comma-separated short Slurm states to treat as drain-like.
                      Default: `drain,drain*,drng,drng*`
+  AUTO_UNDRAIN_ENABLED
+                     When `true`, automatically runs
+                     `sudo scontrol update "NodeName=<node>" State=RESUME`
+                     for newly drained nodes unless the node is temporarily
+                     blocked after repeated redrains.
+                     Default: `false`
+  AUTO_UNDRAIN_SUDO_BIN
+                     Path to the `sudo` binary used for auto-undrain.
+                     Default: `sudo`
+  AUTO_UNDRAIN_STATE_FILE
+                     Override the persisted auto-undrain tracker state file.
+                     Default: `<STATE_DIR>/auto_undrain_state.psv`
 
 Examples:
   watch_drain_reasons.sh
 
   PARTITIONS='all,dev,pretraining-512' \
   WATCH_STATES_CSV='drain,drain*,drng,drng*,down,down*' \
+  watch_drain_reasons.sh
+
+  AUTO_UNDRAIN_ENABLED=true \
   watch_drain_reasons.sh
 USAGE
 }
@@ -55,6 +70,7 @@ if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
 fi
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+AUTO_UNDRAIN_LIB="${SCRIPT_DIR}/auto_undrain_lib.sh"
 PARTITIONS="${PARTITIONS:-all,dev}"
 SINFO_BIN="${SINFO_BIN:-sinfo}"
 SCONTROL_BIN="${SCONTROL_BIN:-scontrol}"
@@ -66,6 +82,14 @@ JOB_STATE_FILE="${JOB_STATE_FILE:-${STATE_DIR}/job_node_memory.psv}"
 TIMESTAMP_FILE="${TIMESTAMP_FILE:-${STATE_DIR}/last_check_timestamp.txt}"
 LOG_FILE="${LOG_FILE:-${STATE_DIR}/drain_events.log}"
 WATCH_STATES_CSV="${WATCH_STATES_CSV:-drain,drain*,drng,drng*}"
+
+if [[ ! -f "$AUTO_UNDRAIN_LIB" ]]; then
+  echo "Error: auto-undrain helper not found: $AUTO_UNDRAIN_LIB" >&2
+  exit 1
+fi
+
+# shellcheck source=/dev/null
+source "$AUTO_UNDRAIN_LIB"
 
 if ! command -v "$SINFO_BIN" >/dev/null 2>&1; then
   echo "Error: sinfo binary not found: $SINFO_BIN" >&2
@@ -89,6 +113,8 @@ fi
 
 mkdir -p "$STATE_DIR"
 touch "$LOG_FILE"
+
+auto_undrain_init
 
 trim_whitespace() {
   local value="$1"
@@ -316,11 +342,21 @@ write_job_state_file() {
   } | sort -u > "$output_file"
 }
 
+persist_state_files() {
+  local auto_undrain_output_file="$1"
+
+  write_job_state_file "$next_job_state_file"
+  cp "$next_job_state_file" "$JOB_STATE_FILE"
+  auto_undrain_write_state_file "$auto_undrain_output_file"
+  cp "$auto_undrain_output_file" "$AUTO_UNDRAIN_STATE_FILE"
+}
+
 current_state_file="$(mktemp)"
 current_squeue_file="$(mktemp)"
 next_job_state_file="$(mktemp)"
+next_auto_undrain_state_file="$(mktemp)"
 cleanup() {
-  rm -f "$current_state_file" "$current_squeue_file" "$next_job_state_file"
+  rm -f "$current_state_file" "$current_squeue_file" "$next_job_state_file" "$next_auto_undrain_state_file"
 }
 trap cleanup EXIT
 
@@ -369,6 +405,12 @@ done < "$current_state_file"
 
 printf '' > "$current_state_file"
 for node in "${!current_states[@]}"; do
+  if matches_watched_state "${current_states[$node]}"; then
+    auto_undrain_record_observation "$node" true
+  else
+    auto_undrain_record_observation "$node" false
+  fi
+
   printf '%s\t%s\t%s\n' "$node" "${current_partitions[$node]}" "${current_states[$node]}"
 done | sort -u > "$current_state_file"
 
@@ -472,18 +514,20 @@ cp "$current_state_file" "$STATE_FILE"
 printf '%s\n' "$current_check_timestamp" > "$TIMESTAMP_FILE"
 
 if [[ "$had_previous_state" == false ]]; then
-  write_job_state_file "$next_job_state_file"
-  cp "$next_job_state_file" "$JOB_STATE_FILE"
+  persist_state_files "$next_auto_undrain_state_file"
   echo "Initialized drain logger state for partitions '$PARTITIONS'."
   exit 0
 fi
 
 if (( ${#newly_drained_nodes[@]} == 0 )); then
-  write_job_state_file "$next_job_state_file"
-  cp "$next_job_state_file" "$JOB_STATE_FILE"
+  persist_state_files "$next_auto_undrain_state_file"
   echo "No new drain events detected for partitions '$PARTITIONS'."
   exit 0
 fi
+
+auto_undrain_success_count=0
+auto_undrain_failure_count=0
+auto_undrain_skip_count=0
 
 for node in "${newly_drained_nodes[@]}"; do
   previous_state="${previous_states[$node]:-unknown}"
@@ -495,6 +539,8 @@ for node in "${newly_drained_nodes[@]}"; do
   sacct_summary=""
   remembered_job_id=""
   remembered_summary=""
+  auto_undrain_status="$(auto_undrain_describe_status "$node")"
+  auto_undrain_action=""
   node_remembered_jobs=()
 
   for remembered_job_id in "${!remembered_job_nodes[@]}"; do
@@ -509,6 +555,20 @@ for node in "${newly_drained_nodes[@]}"; do
 
   if job_id="$(extract_job_id "$reason" 2>/dev/null)"; then
     sacct_summary="$(format_sacct_summary "$job_id" || true)"
+  fi
+
+  if [[ "$AUTO_UNDRAIN_ENABLED" == true ]]; then
+    if auto_undrain_attempt_resume "$node"; then
+      auto_undrain_action="$AUTO_UNDRAIN_LAST_ACTION"
+      auto_undrain_success_count=$((auto_undrain_success_count + 1))
+    else
+      auto_undrain_action="$AUTO_UNDRAIN_LAST_ACTION"
+      if [[ "$auto_undrain_action" == skipped:* ]]; then
+        auto_undrain_skip_count=$((auto_undrain_skip_count + 1))
+      else
+        auto_undrain_failure_count=$((auto_undrain_failure_count + 1))
+      fi
+    fi
   fi
 
   {
@@ -530,13 +590,19 @@ for node in "${newly_drained_nodes[@]}"; do
         printf '  - %s\n' "$remembered_summary"
       done
     fi
+    if [[ "$AUTO_UNDRAIN_ENABLED" == true ]]; then
+      printf 'Auto-undrain status: %s\n' "$auto_undrain_status"
+      printf 'Auto-undrain action: %s\n' "${auto_undrain_action:-not attempted}"
+    fi
     printf '\n'
   } >> "$LOG_FILE"
 
   remove_remembered_node "$node"
 done
 
-write_job_state_file "$next_job_state_file"
-cp "$next_job_state_file" "$JOB_STATE_FILE"
+persist_state_files "$next_auto_undrain_state_file"
 
+if [[ "$AUTO_UNDRAIN_ENABLED" == true ]]; then
+  echo "Auto-undrain results: ${auto_undrain_success_count} resumed, ${auto_undrain_skip_count} skipped, ${auto_undrain_failure_count} failed."
+fi
 echo "Logged ${#newly_drained_nodes[@]} new drain event(s) to '$LOG_FILE'."
