@@ -139,7 +139,7 @@ set_default_from_existing_file \
 HOST_SCRIPT_DIR="$PWD"
 CONTAINER_SCRIPT_DIR="/workspace/checkpoint_conversion_m-bridge"
 CONVERTER_SCRIPT="${CONTAINER_SCRIPT_DIR}/convert_iteration_to_hf.py"
-NEMO_CONTAINER_IMAGE="${NEMO_CONTAINER_IMAGE:-/data/enroot/images/nemo-26.02.nemotron_3_super.sqsh}"
+NEMO_CONTAINER_IMAGE="${NEMO_CONTAINER_IMAGE:-/data/enroot/images/nemo-26.04.sqsh}"
 HF_HOME_ON_HOST="${HF_HOME_ON_HOST:-/data/cache/hf_home}"
 USER_HOME_ON_HOST="/data/cache/user_homes_for_containers/$USER/m-bridge_hf_conversion"
 STRICT_EXPORT="${STRICT_EXPORT:-false}"
