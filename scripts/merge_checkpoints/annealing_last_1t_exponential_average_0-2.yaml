@@ -1,0 +1,53 @@
+output:
+  path: /data/results/nemotron-3-nano_annealing_on_5T/merges/annealing_last_1t_exponential_average_0-2
+  overwrite: false
+  reference: iter_0993410
+
+checkpoints:
+  - name: iter_0952000
+    path: /data/results/nemotron-3-nano_annealing_on_5T/the-big-run-4/checkpoints/iter_0952000
+  - name: iter_0956000
+    path: /data/results/nemotron-3-nano_annealing_on_5T/the-big-run-4/checkpoints/iter_0956000
+  - name: iter_0960000
+    path: /data/results/nemotron-3-nano_annealing_on_5T/the-big-run-4/checkpoints/iter_0960000
+  - name: iter_0964000
+    path: /data/results/nemotron-3-nano_annealing_on_5T/the-big-run-4/checkpoints/iter_0964000
+  - name: iter_0968000
+    path: /data/results/nemotron-3-nano_annealing_on_5T/the-big-run-4/checkpoints/iter_0968000
+  - name: iter_0972000
+    path: /data/results/nemotron-3-nano_annealing_on_5T/the-big-run-4/checkpoints/iter_0972000
+  - name: iter_0976000
+    path: /data/results/nemotron-3-nano_annealing_on_5T/the-big-run-4/checkpoints/iter_0976000
+  - name: iter_0980000
+    path: /data/results/nemotron-3-nano_annealing_on_5T/the-big-run-4/checkpoints/iter_0980000
+  - name: iter_0984000
+    path: /data/results/nemotron-3-nano_annealing_on_5T/the-big-run-4/checkpoints/iter_0984000
+  - name: iter_0988000
+    path: /data/results/nemotron-3-nano_annealing_on_5T/the-big-run-4/checkpoints/iter_0988000
+  - name: iter_0992000
+    path: /data/results/nemotron-3-nano_annealing_on_5T/the-big-run-4/checkpoints/iter_0992000
+  - name: iter_0993410
+    path: /data/results/nemotron-3-nano_annealing_on_5T/the-big-run-4/checkpoints/iter_0993410
+
+weights:
+  scheme: exponential
+  decay: 0.2
+  normalize: true
+
+merge:
+  backend: same_layout_dcp
+  include_optimizer: false
+  accumulation_dtype: float32
+  device: cpu
+  strict: true
+
+runtime: {}
+
+state_policy:
+  non_floating: copy_reference
+  reference: latest
+
+verification:
+  sample_tensors: 8
+  checksum_tensors: 0
+  load_check: false

@@ -1,0 +1,61 @@
+output:
+  path: /data/results/nemotron-3-nano_annealing_on_5T/merges/more_annealing_last_1t_exponential_average_0-2
+  overwrite: false
+  reference: iter_1056000
+
+checkpoints:
+  - name: iter_0996000
+    path: /data/results/nemotron-3-nano_annealing_on_5T/more/checkpoints/iter_0996000
+  - name: iter_1000000
+    path: /data/results/nemotron-3-nano_annealing_on_5T/more/checkpoints/iter_1000000
+  - name: iter_1004000
+    path: /data/results/nemotron-3-nano_annealing_on_5T/more/checkpoints/iter_1004000
+  - name: iter_1008000
+    path: /data/results/nemotron-3-nano_annealing_on_5T/more/checkpoints/iter_1008000
+  - name: iter_1012000
+    path: /data/results/nemotron-3-nano_annealing_on_5T/more/checkpoints/iter_1012000
+  - name: iter_1016000
+    path: /data/results/nemotron-3-nano_annealing_on_5T/more/checkpoints/iter_1016000
+  - name: iter_1020000
+    path: /data/results/nemotron-3-nano_annealing_on_5T/more/checkpoints/iter_1020000
+  - name: iter_1024000
+    path: /data/results/nemotron-3-nano_annealing_on_5T/more/checkpoints/iter_1024000
+  - name: iter_1028000
+    path: /data/results/nemotron-3-nano_annealing_on_5T/more/checkpoints/iter_1028000
+  - name: iter_1032000
+    path: /data/results/nemotron-3-nano_annealing_on_5T/more/checkpoints/iter_1032000
+  - name: iter_1036000
+    path: /data/results/nemotron-3-nano_annealing_on_5T/more/checkpoints/iter_1036000
+  - name: iter_1040000
+    path: /data/results/nemotron-3-nano_annealing_on_5T/more/checkpoints/iter_1040000
+  - name: iter_1044000
+    path: /data/results/nemotron-3-nano_annealing_on_5T/more/checkpoints/iter_1044000
+  - name: iter_1048000
+    path: /data/results/nemotron-3-nano_annealing_on_5T/more/checkpoints/iter_1048000
+  - name: iter_1052000
+    path: /data/results/nemotron-3-nano_annealing_on_5T/more/checkpoints/iter_1052000
+  - name: iter_1056000
+    path: /data/results/nemotron-3-nano_annealing_on_5T/more/checkpoints/iter_1056000
+
+weights:
+  scheme: exponential
+  decay: 0.2
+  normalize: true
+
+merge:
+  backend: same_layout_dcp
+  include_optimizer: false
+  accumulation_dtype: float32
+  device: cpu
+  strict: true
+
+runtime: {}
+
+state_policy:
+  non_floating: copy_reference
+  reference: latest
+
+verification:
+  sample_tensors: 8
+  checksum_tensors: 0
+  load_check: false

@@ -1,0 +1,35 @@
+output:
+  path: /data/results/nemotron-3-nano_annealing_on_5T/merges/final_annealing_div4000_plus_last_1t_uniform
+  overwrite: false
+  reference: iter_1067920
+
+checkpoints:
+  - name: iter_1056000_original
+    path: /data/results/nemotron-3-nano_annealing_on_5T/final/checkpoints/iter_1056000_original
+  - name: iter_1060000
+    path: /data/results/nemotron-3-nano_annealing_on_5T/final/checkpoints/iter_1060000
+  - name: iter_1064000
+    path: /data/results/nemotron-3-nano_annealing_on_5T/final/checkpoints/iter_1064000
+  - name: iter_1067920
+    path: /data/results/nemotron-3-nano_annealing_on_5T/final/checkpoints/iter_1067920
+
+weights:
+  scheme: uniform
+
+merge:
+  backend: same_layout_dcp
+  include_optimizer: false
+  accumulation_dtype: float32
+  device: cpu
+  strict: true
+
+runtime: {}
+
+state_policy:
+  non_floating: copy_reference
+  reference: latest
+
+verification:
+  sample_tensors: 8
+  checksum_tensors: 0
+  load_check: false
