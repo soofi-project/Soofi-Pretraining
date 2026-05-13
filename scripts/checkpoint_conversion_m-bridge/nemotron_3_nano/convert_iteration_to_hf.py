@@ -43,9 +43,20 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Convert one Megatron checkpoint iteration to Hugging Face format on a single multi-GPU node."
     )
-    parser.add_argument("input_path", help="Checkpoint root containing iter_<iteration> directories.")
-    parser.add_argument("output_path", help="Output root where the converted checkpoint will be written.")
-    parser.add_argument("iteration", type=int, help="Iteration number to convert.")
+    parser.add_argument(
+        "input_path",
+        help="Checkpoint root containing iter_<iteration> directories, or a direct checkpoint directory when --checkpoint-dir is set.",
+    )
+    parser.add_argument(
+        "output_path",
+        help="Output root where the converted checkpoint will be written, or the direct export directory when --checkpoint-dir is set.",
+    )
+    parser.add_argument("iteration", nargs="?", type=int, help="Iteration number to convert.")
+    parser.add_argument(
+        "--checkpoint-dir",
+        action="store_true",
+        help="Treat input_path as the checkpoint directory and output_path as the final export directory.",
+    )
     parser.add_argument(
         "--hf-model-id",
         default=os.environ.get("HF_MODEL_ID"),
@@ -64,6 +75,12 @@ def parse_args() -> argparse.Namespace:
         help="Override sequence parallel mode.",
     )
     args = parser.parse_args()
+
+    if args.checkpoint_dir:
+        if args.iteration is not None:
+            parser.error("iteration must not be provided when --checkpoint-dir is set.")
+    elif args.iteration is None:
+        parser.error("iteration is required unless --checkpoint-dir is set.")
 
     if not args.hf_model_id:
         parser.error("--hf-model-id is required unless HF_MODEL_ID is set.")
@@ -207,8 +224,12 @@ def infer_runtime_parallelism(
 
 @torchrun_main
 def run_conversion(args: argparse.Namespace) -> None:
-    checkpoint_dir = Path(args.input_path) / iteration_dir_name(args.iteration)
-    export_dir = Path(args.output_path) / iteration_dir_name(args.iteration)
+    if args.checkpoint_dir:
+        checkpoint_dir = Path(args.input_path)
+        export_dir = Path(args.output_path)
+    else:
+        checkpoint_dir = Path(args.input_path) / iteration_dir_name(args.iteration)
+        export_dir = Path(args.output_path) / iteration_dir_name(args.iteration)
 
     if not checkpoint_dir.is_dir():
         raise SystemExit(f"Checkpoint directory not found: {checkpoint_dir}")

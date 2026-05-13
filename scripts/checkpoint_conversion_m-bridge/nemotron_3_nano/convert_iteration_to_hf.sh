@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 #SBATCH --job-name=convert-megatron-to-hf
-#SBATCH --partition=dev
+#SBATCH --partition=dev,all
 #SBATCH --qos=normal
 #SBATCH --nodes=1
 #SBATCH --ntasks=1

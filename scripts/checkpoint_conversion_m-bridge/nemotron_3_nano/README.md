@@ -4,6 +4,11 @@
 or `ITERATION_DIVISOR` environment variable so only iterations divisible by the
 selected value are scheduled.
 
+For merged checkpoints that live directly under a merges directory, use
+`schedule_merged_hf_conversions.sh`. It submits each merge directory at most
+once by default and writes per-checkpoint scheduling markers under
+the output root.
+
 ## Converting a single checkpoint iteration to Hugging Face format:
 
 ```bash
@@ -17,6 +22,12 @@ sbatch convert_iteration_to_hf.sh \
   /data/results/nemotron-3-nano_annealing_on_5T/the-big-run-4/checkpoints \
   /data/results/hf_exports/nemotron-3-nano/5T-annealing \
   993410 \
+  nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16
+
+sbatch convert_iteration_to_hf.sh \
+  /data/results/nemotron-3-nano_annealing_on_5T/final/checkpoints \
+  /data/results/hf_exports/nemotron-3-nano/5T-annealing \
+  1067920 \
   nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16
 ```
 
@@ -55,6 +66,30 @@ bash "$SOOFI_REPO/scripts/checkpoint_conversion_m-bridge/nemotron_3_nano/schedul
 # Example cron entry with divisor filtering.
 0 */2 * * * /usr/bin/bash -c 'source "$HOME/.bashrc" && SBATCH_BIN=/cm/local/apps/slurm/current/bin/sbatch "$SOOFI_REPO/scripts/checkpoint_conversion_m-bridge/nemotron_3_nano/schedule_hf_conversions.sh" /data/results/nemotron-3-nano_on_20T_tokens/the-big-run-2/checkpoints /data/results/hf_exports/nemotron-3-nano/20T-training nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16 4000' >> /data/results/hf_exports/logs/cron/schedule_nemotron_3_nano_20T_conversion.log 2>&1
 ```
+
+## Scheduling merged checkpoint conversions manually:
+
+```bash
+SBATCH_BIN=/cm/local/apps/slurm/current/bin/sbatch \
+bash "$SOOFI_REPO/scripts/checkpoint_conversion_m-bridge/nemotron_3_nano/schedule_merged_hf_conversions.sh" \
+  /data/results/nemotron-3-nano_annealing_on_5T/merges \
+  /data/results/hf_exports/nemotron-3-nano/merges \
+  nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16
+
+# Preview submissions without scheduling them.
+DRY_RUN=true \
+SBATCH_BIN=/cm/local/apps/slurm/current/bin/sbatch \
+bash "$SOOFI_REPO/scripts/checkpoint_conversion_m-bridge/nemotron_3_nano/schedule_merged_hf_conversions.sh" \
+  /data/results/nemotron-3-nano_annealing_on_5T/merges \
+  /data/results/hf_exports/nemotron-3-nano/merges \
+  nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16
+```
+
+Notes:
+
+- The merge scheduler skips checkpoints that already have `${output_root}/<checkpoint_name>/.conversion_finished`.
+- It also skips checkpoints that already have a submission marker under `${output_root}/.scheduled`.
+- `START_FROM_LATEST=true` initializes those markers for all currently visible merge checkpoints without submitting them.
 
 ## `systemd --user` alternative
 
