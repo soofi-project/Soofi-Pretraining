@@ -93,6 +93,12 @@ systemctl --user enable --now checkpoint-conversion-modalities.timer
 systemctl --user list-timers checkpoint-conversion-modalities.timer
 ```
 
+Run without waiting for the first timer trigger:
+
+```bash
+systemctl --user start checkpoint-conversion-modalities.service
+```
+
 Inspect runs and logs:
 
 ```bash

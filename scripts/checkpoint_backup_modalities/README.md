@@ -67,6 +67,12 @@ systemctl --user enable --now checkpoint-backup-modalities.timer
 systemctl --user list-timers checkpoint-backup-modalities.timer
 ```
 
+Run without waiting for the first timer trigger:
+
+```bash
+systemctl --user start checkpoint-backup-modalities.service
+```
+
 Inspect runs and logs:
 
 ```bash
