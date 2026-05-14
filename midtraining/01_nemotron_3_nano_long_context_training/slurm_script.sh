@@ -74,11 +74,11 @@ RUN_SCRIPT_STORE="recipe_nemotron_3_nano_${SLURM_JOB_ID}${SLURM_ARRAY_TASK_ID:+_
 RESULTS_DIR_ON_HOST=/data/results/nemotron_3_nano_long_context
 HF_HOME_ON_HOST=/data/cache/hf_home
 # DATA_DIR_ON_HOST=/data/otc-prod-bucket/preprocessing/preprocessed/Nemotron-CC/tokenized/megatron
-DATA_DIR_ON_HOST=/data/pretraining/5T_annealing_ende/megatron  # TODO
+DATA_DIR_ON_HOST=/data/pretraining/100B_longcontext_ende/megatron
 DATA_CACHE_ON_HOST=/data/cache/dataset_indices/nemotron-3-nano_long_context
 ROOT_HOME_ON_HOST=/data/cache/root_homes_for_containers/01
 USER_HOME_ON_HOST=/data/cache/user_homes_for_containers/$USER/m-bridge_trainings
-WARMSTART_CHECKPOINT_DIR_ON_HOST="/data/results/nemotron-3-nano_annealing_on_5T/the-big-run-4/checkpoints/iter_0993410"
+WARMSTART_CHECKPOINT_DIR_ON_HOST="/data/results/nemotron-3-nano_annealing_on_5T/more/checkpoints"
 WARMSTART_CHECKPOINT_DIR_IN_CONTAINER="/warmstart_checkpoint"
 
 NEMO_CONTAINER_IMAGE="/data/enroot/images/nemo-26.02.sqsh"
@@ -91,8 +91,8 @@ ENABLE_NCCL_TESTS=true        # Set to false to skip NCCL performance tests
 # NOTE CHANGE ABOVE NEEDED FOR YOUR SYSTEM !!!
 # ============================================================================
 
-EXPERIMENT_DIR="${RESULTS_DIR_ON_HOST}/test_${SLURM_JOB_ID}"  # TODO
-# EXPERIMENT_DIR="${RESULTS_DIR_ON_HOST}/the-big-run-4"  # TODO
+# EXPERIMENT_DIR="${RESULTS_DIR_ON_HOST}/test_${SLURM_JOB_ID}"
+EXPERIMENT_DIR="${RESULTS_DIR_ON_HOST}/long_context_from_iter_1056000"
 
 echo "Results under ${EXPERIMENT_DIR}"
 
@@ -140,7 +140,7 @@ export TORCH_NCCL_AVOID_RECORD_STREAMS=1
 export TOKENIZERS_PARALLELISM=False
 ############### changed by ms temporary export NCCL_NVLS_ENABLE=0
 export TORCH_NCCL_HIGH_PRIORITY=1
-export CUDA_DEVICE_MAX_CONNECTIONS=32 #(up from 1 if deepep/hybridep are used, else 8) # TODO set to 1 with sequence parallelism
+export CUDA_DEVICE_MAX_CONNECTIONS=1 #(up from 1 if deepep/hybridep are used, else 8)
 export NVTE_FWD_LAYERNORM_SM_MARGIN=20
 export NVTE_BWD_LAYERNORM_SM_MARGIN=20
 export NVLINK_DOMAIN_SIZE=8

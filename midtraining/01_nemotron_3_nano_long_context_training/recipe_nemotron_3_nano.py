@@ -29,7 +29,7 @@ PRETRAIN_CHECKPOINT_DIR = os.getenv("WARMSTART_CHECKPOINT_DIR", None)
 # tokens = TRAIN_ITERS × GBS × TARGET_SEQ_LEN
 # Adjust TRAIN_ITERS to match your token budget target.
 # 100_000_000_000 tokens / (48 GBS × 1_048_576 seq_len) ≈ 1986 iters
-TRAIN_ITERS = 1986
+TRAIN_ITERS = 2000  #  1986
 
 def main() -> None:
     experiment_dir = "/results"
@@ -72,7 +72,6 @@ def main() -> None:
     config.model.seq_length = TARGET_SEQ_LEN
     config.dataset.sequence_length = TARGET_SEQ_LEN
 
-    # TODO set to reasonable value on B200
     config.train.micro_batch_size = 1
 
     config.train.train_iters = TRAIN_ITERS
@@ -87,10 +86,10 @@ def main() -> None:
     # Phase-2 optimizer — paper long-context CPT setting
     # =========================================================================
     config.scheduler.lr_decay_style = "constant"
-    config.scheduler.lr_warmup_iters = 0  # TODO try out 0, 50, 100, 200
+    config.scheduler.lr_warmup_iters = 100
     config.scheduler.lr_decay_iters = TRAIN_ITERS
     config.optimizer.lr = 1e-5
-    config.optimizer.min_lr = 1e-5  # TODO 1e-7 ?
+    config.optimizer.min_lr = 1e-7
 
     # === Logging ===
     config.logger = LoggerConfig(
@@ -105,8 +104,8 @@ def main() -> None:
         timing_log_level=2,
         tensorboard_dir=f"{experiment_dir}/logs/tensorboard",
         wandb_entity="soofi-exchange",
-        wandb_project="pretrain-nemotron-3_long_context_test",  # TODO remove _long_context_test suffix for real run
-        wandb_exp_name=f"{os.getenv("SLURM_JOB_ID", "0")}_long_context",
+        wandb_project="pretrain-nemotron-3-nano",
+        wandb_exp_name=f"{os.getenv("SLURM_JOB_ID", "0")}_long_context_from_1056000",
         wandb_save_dir=f"{experiment_dir}/logs",
     )
 
@@ -114,24 +113,21 @@ def main() -> None:
     # Checkpointing
     # =========================================================================
     # Load the pretrained model; disable save for quick smoke-tests.
-    # TODO enable checkpoint loading and saving once the recipe is working; adjust the load path to match your setup.
     config.checkpoint.pretrained_checkpoint = PRETRAIN_CHECKPOINT_DIR
     checkpoint_dir = f"{experiment_dir}/checkpoints"
     config.checkpoint.save = checkpoint_dir
     config.checkpoint.load = checkpoint_dir
     config.checkpoint.save_interval = 500
-    # TODO: We do not want to reuse optimizer state for long context, so do we need to set these when using a pretrained checkpoint?
     # config.checkpoint.load_optim = False
     # config.checkpoint.load_rng = False
     # NOTE reshardable checkpointing is buggy! Do not use!
     config.checkpoint.dist_ckpt_optim_fully_reshardable = False
 
     # === Dataset ===
-    datadir = "/data/pretraining/5T_annealing_ende/megatron"  # TODO
+    datadir = "/data/pretraining/100B_longcontext_ende/megatron"
     datasets = list(map(lambda x: x[:-4], glob(f"{datadir}/*.bin")))
     config.dataset.blend = [datasets, None]
-    # Test for a bit more than 100M tokens which is about 0.005% of 100B tokens
-    config.dataset.split = "99.9998,0.005,0"  # TODO is this correct?
+    config.dataset.split = "99.5,0.5,0"
     # config.dataset.dataloader_type = "cyclic"
 
     dataset_cache_path = "/cache/dataset_indices"
