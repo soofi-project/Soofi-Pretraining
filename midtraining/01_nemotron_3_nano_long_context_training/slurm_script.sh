@@ -16,8 +16,8 @@
 #SBATCH --output=/data/results/logs/%x-%j.out.log
 ##SBATCH --error=/data/results/logs/%x-%j.err.log
 #SBATCH --exclusive
-##SBATCH --array=0-2%1
-#SBATCH --nodelist=dgx-3nb-02-[04,14,24,34],dgx-3nb-03-[04,14,24,34],dgx-3nb-04-[24,34],dgx-3nb-05-[04,24,34],dgx-3nb-06-[04,14,24,34],dgx-3nb-07-[04,14,24,34],dgx-3nb-08-[04,24,34],dgx-3nb-09-[04,14,24,34],dgx-3nb-14-[04,14,24,34],dgx-3nb-15-[04,14,24,34],dgx-3nb-16-[04,14,24,34],dgx-3nb-17-[04,14,24],dgx-3nb-18-[04,14,24,34],dgx-3nb-19-[04,14,24,34],dgx-3nb-20-[04,14,24,34],dgx-3nb-21-[04,14,24,34],dgx-3nc-04-[24,34],dgx-4nb-03-[04,14,24]
+#SBATCH --array=0-2%1
+#SBATCH --nodelist=dgx-3nb-02-[04,14,24,34],dgx-3nb-03-[04,14,24,34],dgx-3nb-04-[34],dgx-3nb-05-[04,24,34],dgx-3nb-06-[04,14,24,34],dgx-3nb-07-[04,14,24,34],dgx-3nb-08-[04,24,34],dgx-3nb-09-[04,14,24,34],dgx-3nb-14-[04,14,24,34],dgx-3nb-15-[04,14,24,34],dgx-3nb-16-[04,14,24,34],dgx-3nb-17-[04,14,24],dgx-3nb-18-[04,14,24,34],dgx-3nb-19-[04,14,24,34],dgx-3nb-20-[04,14,24,34],dgx-3nb-21-[04,14,24,34],dgx-3nc-04-[24,34],dgx-4nb-03-[04,14,24],dgx-3nd-05-24
 
 set -Eeuxo pipefail
 echo "Script parameters: $@"
@@ -140,7 +140,7 @@ export TORCH_NCCL_AVOID_RECORD_STREAMS=1
 export TOKENIZERS_PARALLELISM=False
 ############### changed by ms temporary export NCCL_NVLS_ENABLE=0
 export TORCH_NCCL_HIGH_PRIORITY=1
-export CUDA_DEVICE_MAX_CONNECTIONS=1 #(up from 1 if deepep/hybridep are used, else 8)
+export CUDA_DEVICE_MAX_CONNECTIONS=32 #(up from 1 if deepep/hybridep are used, else 8)
 export NVTE_FWD_LAYERNORM_SM_MARGIN=20
 export NVTE_BWD_LAYERNORM_SM_MARGIN=20
 export NVLINK_DOMAIN_SIZE=8

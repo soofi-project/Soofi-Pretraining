@@ -104,7 +104,7 @@ def main() -> None:
         timing_log_level=2,
         tensorboard_dir=f"{experiment_dir}/logs/tensorboard",
         wandb_entity="soofi-exchange",
-        wandb_project="pretrain-nemotron-3-nano",
+        wandb_project="pretrain-nemotron-3",
         wandb_exp_name=f"{os.getenv("SLURM_JOB_ID", "0")}_long_context_from_1056000",
         wandb_save_dir=f"{experiment_dir}/logs",
     )
@@ -117,11 +117,15 @@ def main() -> None:
     checkpoint_dir = f"{experiment_dir}/checkpoints"
     config.checkpoint.save = checkpoint_dir
     config.checkpoint.load = checkpoint_dir
-    config.checkpoint.save_interval = 500
+    config.checkpoint.save_interval = 100
     # config.checkpoint.load_optim = False
     # config.checkpoint.load_rng = False
     # NOTE reshardable checkpointing is buggy! Do not use!
     config.checkpoint.dist_ckpt_optim_fully_reshardable = False
+
+    # === Garbage collection ===
+    config.train.manual_gc = True
+    config.train.manual_gc_interval = 101
 
     # === Dataset ===
     datadir = "/data/pretraining/100B_longcontext_ende/megatron"
@@ -132,9 +136,6 @@ def main() -> None:
 
     dataset_cache_path = "/cache/dataset_indices"
     config.dataset.path_to_cache = dataset_cache_path
-
-    # config.model.cuda_graph_impl = "transformer_engine"
-    # config.model.cuda_graph_scope = ["mamba", "attn"]
 
     # Store training configuration
     rank = int(os.environ.get("RANK", "0"))
