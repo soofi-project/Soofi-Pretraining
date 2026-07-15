@@ -1,6 +1,8 @@
 # Soofi Pretraining
 
-This repository contains scripts, documentation, debugging, etc. of the pretraining for the [Soofi project](https://www.soofi.info/). The current code release contains the complete codebase used for training Soofi S a 30B model based on Nvidia's Nemotron 3 Nano architecture.
+[![Tech Report](https://img.shields.io/badge/🤗%20Hugging%20Face-Tech%20Report-yellow)](https://huggingface.co/spaces/Soofi-Project/Pretraining-Tech-Report) [![Models & Checkpoints](https://img.shields.io/badge/🤗%20Hugging%20Face-Models%20%26%20Checkpoints-blue)](https://huggingface.co/Soofi-Project/Soofi-S-Base)
+
+This repository contains scripts, documentation, debugging, etc. of the pretraining for the [Soofi project](https://www.soofi.info/). The current code release contains the complete codebase used for training Soofi S a 30B model based on Nvidia's Nemotron 3 Nano architecture.c
 
 The relevant training code can be found in:
 
@@ -14,4 +16,4 @@ The relevant training code can be found in:
 - [midtraining/04_nemotron_3_nano_final_annealing](midtraining/04_nemotron_3_nano_final_annealing)
 - [midtraining/01_nemotron_3_nano_long_context_training](midtraining/01_nemotron_3_nano_long_context_training)
 
-Tech report and model weights coming soon.
+Open model weights coming soon.
